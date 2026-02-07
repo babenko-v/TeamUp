@@ -13,6 +13,7 @@ class UnitOfWork(IUnitOfWork):
             self,
             session_factory: async_sessionmaker,
             project_repo_class: Type[IProjectRepository],
+            desired_project_repo_class: Type[IProjectRepository],
             team_repo_class: Type[ITeamRepository],
             user_repo_class: Type[IUserRepository]
     ):
@@ -21,6 +22,7 @@ class UnitOfWork(IUnitOfWork):
         self._project_repo_class = project_repo_class
         self._team_repo_class = team_repo_class
         self._user_repo_class = user_repo_class
+        self._desired_project_repo_class = desired_project_repo_class
 
     async def __aenter__(self):
         self._session = self._session_factory()
@@ -28,6 +30,7 @@ class UnitOfWork(IUnitOfWork):
         self.projects = self._project_repo_class(self._session)
         self.teams = self._team_repo_class(self._session)
         self.users = self._user_repo_class(self._session)
+        self.desired_projects = self._desired_project_repo_class(self._session)
 
         return await super().__aenter__()
 

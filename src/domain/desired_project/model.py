@@ -9,15 +9,20 @@ class DesiredProject:
                  owner_id: uuid.UUID,
                  description: str,
                  amount_of_people: Optional[int],
+                 duration: int,
                  initial_stack_technologies: Set[TechnologyEnum]
                  ):
 
         self.id = id
         self.owner_id = owner_id
 
-        if amount_of_people < 0:
+        if amount_of_people <= 0:
             raise ValueError("Desired amount of people cannot be negative")
         self.amount_of_people = amount_of_people
+
+        if duration <= 0:
+            raise ValueError("Desired project durations cannot be below zero")
+        self.duration = duration
 
         self.tech_profile = TechValueObject(
             description=description,
@@ -33,15 +38,19 @@ class DesiredProject:
         return self.tech_profile.technologies
 
 
-    def update(self, description: str, amount_of_people: int | None):
+    def update(self, description: Optional[str], amount_of_people: Optional[int], duration: Optional[int]):
         if description:
             self.tech_profile = self.tech_profile.with_description(description)
 
         if amount_of_people:
-            if amount_of_people < 0:
+            if amount_of_people <= 0:
                 raise ValueError("Desired amount of people cannot be negative")
             self.amount_of_people = amount_of_people
 
+        if duration:
+            if amount_of_people <= 0:
+                raise ValueError("Desired project durations cannot be below zero")
+            self.duration = duration
 
     def add_technology(self, technology: TechnologyEnum):
         self.tech_profile = self.tech_profile.with_add_tech(technology)

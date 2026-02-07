@@ -3,12 +3,14 @@ from abc import ABC, abstractmethod
 from application.projects.interfaces import IProjectRepository
 from application.teams.interfaces import ITeamRepository
 from application.users.interfaces import IUserRepository
+from application.desired_projects.interfaces import IDesiredProjectRepository
 
 
 class IUnitOfWork(ABC):
     users: IUserRepository
     teams: ITeamRepository
     projects: IProjectRepository
+    desired_projects: IDesiredProjectRepository
 
     async def __aenter__(self):
         return self

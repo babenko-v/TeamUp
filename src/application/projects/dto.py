@@ -17,6 +17,7 @@ class ProjectDTO(BaseModel):
     url_project: Optional[str] = None
     status: StatusProjectEnum
     team_id: uuid.UUID
+    stack_technologies: Set[TechnologyEnum]
 
     class Config:
         from_attributes = True
@@ -29,6 +30,7 @@ class ProjectCreateDTO(BaseModel):
     description: Optional[str] = None
     logo: Optional[str] = None
     url_project: Optional[str] = None
+    stack_technologies: Set[TechnologyEnum]
 
 class ProjectUpdateDTO(BaseModel):
     name: Optional[str] = Field(None, min_length=3, max_length=100)

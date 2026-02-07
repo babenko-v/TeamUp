@@ -76,6 +76,14 @@ class Team:
             return False
         return TeamRoleEnum.OWNER in member.roles or TeamRoleEnum.MAINTAINER in member.roles
 
+    def is_the_person_in_charge(self, user_id: uuid.UUID) -> bool:
+        member = self.get_member(user_id)
+        if not member:
+            return False
+        return (TeamRoleEnum.OWNER in member.roles
+                or TeamRoleEnum.MAINTAINER in member.roles
+                or TeamRoleEnum.MANAGER in member.roles)
+
 
     def add_member(self, user_id_to_add: uuid.UUID, roles: Set[TeamRoleEnum]):
         if user_id_to_add in self._members:

@@ -13,6 +13,7 @@ class DesiredProject(Base):
 
     amount_of_people = Column(Integer)
     description = Column(Text, nullable=True)
+    duration = Column(Integer)
 
     user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'))
     user = relationship("User", back_populates="team_members")

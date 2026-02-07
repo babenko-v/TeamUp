@@ -1,5 +1,5 @@
 import uuid
-from typing import List
+from typing import List, Optional
 
 from application.uow.interfaces import IUnitOfWork
 from application.users.interfaces import IUserService
@@ -19,7 +19,7 @@ class UserService(IUserService):
             users = await self.uow.users.get()
             return [UserDTO.from_domain(user) for user in users]
 
-    async def get_user_by_id(self, user_id: uuid.UUID) -> UserDTO:
+    async def get_user_by_id(self, user_id: uuid.UUID) -> Optional[UserDTO]:
         async with self.uow:
             user = await self.uow.users.get_by_id(user_id)
             if not user:

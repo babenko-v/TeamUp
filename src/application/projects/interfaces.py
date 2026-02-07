@@ -17,6 +17,10 @@ class IProjectRepository(IGenericRepository[Project], ABC):
         pass
 
     @abstractmethod
-    async def count_project_for_member(self, user_id: uuid.UUID) -> int:
+    async def count_project_for_member(self, user_id: uuid.UUID, team_id: uuid.UUID) -> int:
+        pass
+
+    @abstractmethod
+    async def count_project_for_team(self, team_id: uuid.UUID) -> int:
         pass
 

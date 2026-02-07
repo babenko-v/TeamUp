@@ -1,5 +1,5 @@
 import uuid
-from typing import List
+from typing import List, Optional
 
 from application.projects.dto import (
     ProjectCreateDTO,
@@ -11,7 +11,8 @@ from application.projects.dto import (
     RevokeProjectRoleDTO,
     AssignProjectRoleDTO,
     SetTechnologiesDTO,
-    RemoveTechnologyDTO, AddTechnologyDTO
+    RemoveTechnologyDTO,
+    AddTechnologyDTO
 )
 from domain.project.model import Project as DomainProject
 from domain.user.model import User as DomainUser
@@ -20,12 +21,15 @@ from domain.project.enum import ProjectRoleEnum, StatusProjectEnum
 from application.uow.interfaces import IUnitOfWork
 
 from application.shared.exceptions import NotFoundException, AccessDeniedException, ValidationException
+from application.projects.exceptions import TooManyParticipationException, TooManyProjectsException
 
 
 
 class ProjectService:
     def __init__(self, uow: IUnitOfWork):
         self.uow = uow
+        self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM = 5
+        self.MAX_AMOUNT_OF_PROJECT_PER_TEAM = 10
 
     async def _get_project_and_check_permissions(
             self, project_id: uuid.UUID, user_id: uuid.UUID, required_role: List[ProjectRoleEnum] | ProjectRoleEnum = None
@@ -50,14 +54,14 @@ class ProjectService:
             projects = await self.uow.projects.get()
             return [ProjectDTO.from_domain(projects) for projects in projects]
 
-    async def get_project_by_id(self, project_id: uuid.UUID) -> ProjectDTO:
+    async def get_project_by_id(self, project_id: uuid.UUID) -> Optional[ProjectDTO]:
         async with self.uow:
             project = await self.uow.projects.get_by_id(project_id)
             if not project:
                 raise NotFoundException("Project not found")
             return ProjectDTO.from_domain(project)
 
-    async def get_project_by_name(self, name: str) -> ProjectDTO:
+    async def get_project_by_name(self, name: str) -> Optional[ProjectDTO]:
         async with self.uow:
             project = await self.uow.projects.get_project_by_name(name)
             if not project:
@@ -75,6 +79,10 @@ class ProjectService:
             if not team.is_owner_or_maintainer(current_user.id):
                 raise AccessDeniedException("You must be a team member to create a project")
 
+            count_of_projects_team = await self.uow.projects.count_project_for_team(project_data.team_id)
+            if count_of_projects_team > self.MAX_AMOUNT_OF_PROJECT_PER_TEAM:
+                raise TooManyProjectsException("You achieved max amount of projects in this team")
+
             if await self.uow.projects.exists_project_by_name(project_data.name):
                 raise ValidationException(f"Project with name '{project_data.name}' already exists")
 
@@ -86,6 +94,7 @@ class ProjectService:
                 url_project=project_data.url_project,
                 team_id=team.id,
                 manager_id=current_user.id,
+                initial_stack_technologies=project_data.initial_stack_technologies,
                 status=StatusProjectEnum.ACTIVE
             )
 
@@ -196,7 +205,8 @@ class ProjectService:
             )
 
             team = await self.uow.teams.get_by_id(project.team_id)
-            if not team: raise NotFoundException("Parent team not found")
+            if not team:
+                raise NotFoundException("Parent team not found")
 
             for item in dto.participants:
                 user_to_add = await self.uow.users.get_by_id(item.user_id)
@@ -207,6 +217,12 @@ class ProjectService:
                     raise ValidationException(
                         f"User {user_to_add.username} is not a member of the team '{team.name}'"
                     )
+
+                if not team.is_the_person_in_charge(item.user_id):
+                    count_participation_user = await self.uow.projects.count_project_for_member(item.user_id, project.team_id)
+                    if count_participation_user > self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM:
+                        raise TooManyParticipationException(f"Team member cannot be a participant of more than {self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM} project.")
+
 
                 project.add_participant(user_to_add.id, item.roles)
 

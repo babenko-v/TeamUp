@@ -210,11 +210,21 @@ class ProjectRepository(IProjectRepository):
         return result.scalar()
 
 
-    async def count_project_for_member(self, user_id: uuid.UUID) -> int:
+    async def count_project_for_member(self, user_id: uuid.UUID, team_id: uuid.UUID) -> int:
         stmt = (
             select(func.count())
             .select_from(DBProjectParticipant)
             .where(DBProjectParticipant.user_id == user_id)
         )
+        result = await self.session.execute(stmt)
+        return result.scalar()
+
+
+    async def count_project_for_team(self, team_id: uuid.UUID) -> int:
+        stmt = (
+            select(func.count(DBProject.id))
+            .where(DBProject.team_id == team_id)
+        )
+
         result = await self.session.execute(stmt)
         return result.scalar()

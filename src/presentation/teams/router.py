@@ -8,7 +8,7 @@ from application.teams.dto import (
     #### Base CRUD ####
     TeamDTO,
     TeamCreateDTO,
-    TeamUpdateDTO,
+    UpdateTeamDTO,
 
     #### Team members management ####
     BatchAddPMemberTeamDTO,
@@ -67,7 +67,7 @@ async def create_team(
 @router.patch("/{team_id}", response_model=TeamDTO)
 async def update_team(
     team_id: uuid.UUID,
-    update_data: TeamUpdateDTO,
+    update_data: UpdateTeamDTO,
     current_user: FromDishka[DomainUser],
     team_service: FromDishka[TeamService]
 ):
