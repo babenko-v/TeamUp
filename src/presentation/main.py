@@ -7,6 +7,8 @@ from presentation.dependencies import init_dependencies
 from presentation.auth.router import router as auth_router
 from presentation.projects.router import router as project_router
 
+from presentation.exception_handlers import setup_exception_handlers
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
@@ -18,6 +20,8 @@ app = FastAPI(title="TeamUp endpoint",
               lifespan=lifespan)
 
 init_dependencies(app)
+
+setup_exception_handlers(app)
 app.include_router(auth_router)
 app.include_router(project_router)
 
