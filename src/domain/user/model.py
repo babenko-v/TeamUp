@@ -4,6 +4,9 @@ import uuid
 
 from domain.user.enum import StatusUserEnum, PlatformRoleEnum
 
+from domain.shared.exception import InvalidDataException
+from domain.user.exception import SamePasswordException
+
 
 class User:
     def __init__(self, id: uuid.UUID, username: str, email: str, hashed_password: str,
@@ -33,12 +36,12 @@ class User:
 
         if username:
             if len(username.strip()) < 3:
-                raise ValueError("Username must be at least 3 characters long.")
+                raise InvalidDataException("Username must be at least 3 characters long.")
             self.username = username.strip()
 
         if avatar_url:
             if not avatar_url.startswith(('http://', 'https://')):
-                raise ValueError("Invalid avatar URL format.")
+                raise InvalidDataException("Invalid avatar URL format.")
             self.avatar_url = avatar_url
 
         if email:
@@ -46,7 +49,7 @@ class User:
             if valid:
                 self.email = email
             else:
-                raise ValueError("Invalid email address.")
+                raise InvalidDataException("Invalid email address.")
 
         if linkedin_url:
             self.linkedin_url = linkedin_url
@@ -63,5 +66,5 @@ class User:
 
     def change_password(self, new_hashed_password: str):
         if new_hashed_password == self.hashed_password:
-            raise ValueError("New password cannot be the same as the old one.")
+            raise SamePasswordException("New password cannot be the same as the old one.")
         self.hashed_password = new_hashed_password

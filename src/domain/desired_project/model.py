@@ -4,6 +4,8 @@ from typing import Optional, Set
 from domain.shared.enum import TechnologyEnum
 from domain.shared.value_object import TechValueObject
 
+from domain.shared.exception import InvalidDataException
+
 class DesiredProject:
     def __init__(self, id: uuid.UUID,
                  owner_id: uuid.UUID,
@@ -17,11 +19,11 @@ class DesiredProject:
         self.owner_id = owner_id
 
         if amount_of_people <= 0:
-            raise ValueError("Desired amount of people cannot be negative")
+            raise InvalidDataException("Desired amount of people cannot be negative")
         self.amount_of_people = amount_of_people
 
         if duration <= 0:
-            raise ValueError("Desired project durations cannot be below zero")
+            raise InvalidDataException("Desired project durations cannot be below zero")
         self.duration = duration
 
         self.tech_profile = TechValueObject(
@@ -44,12 +46,12 @@ class DesiredProject:
 
         if amount_of_people:
             if amount_of_people <= 0:
-                raise ValueError("Desired amount of people cannot be negative")
+                raise InvalidDataException("Desired amount of people cannot be negative")
             self.amount_of_people = amount_of_people
 
         if duration:
             if amount_of_people <= 0:
-                raise ValueError("Desired project durations cannot be below zero")
+                raise InvalidDataException("Desired project durations cannot be below zero")
             self.duration = duration
 
     def add_technology(self, technology: TechnologyEnum):

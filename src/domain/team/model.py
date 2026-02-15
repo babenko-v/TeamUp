@@ -4,6 +4,17 @@ from typing import Set, Dict, List
 
 from domain.team.enum import TeamRoleEnum
 
+from domain.shared.exception import (
+    InvalidDataException,
+    IncorrectOperationException,
+    NotFoundException
+)
+from domain.team.exception import (
+    UserAlreadyMemberTeamException,
+    ExceededLimitMembersException,
+    InsufficientMemberRolesException
+)
+
 
 @dataclasses.dataclass(frozen=True)
 class TeamMember:
@@ -87,14 +98,14 @@ class Team:
 
     def add_member(self, user_id_to_add: uuid.UUID, roles: Set[TeamRoleEnum]):
         if user_id_to_add in self._members:
-            raise ValueError(f"User {user_id_to_add} is already a member.")
+            raise UserAlreadyMemberTeamException(f"User {user_id_to_add} is already a member.")
 
         if not roles:
-            raise ValueError("Cannot add a member with no roles.")
+            raise InvalidDataException("Cannot add a member with no roles.")
         if TeamRoleEnum.OWNER in roles:
-            raise ValueError("Cannot add another owner to the team.")
+            raise IncorrectOperationException("Cannot add another owner to the team.")
         if len(self._members) > 20:
-            raise ValueError("Cannot add more than 20 members.")
+            raise ExceededLimitMembersException("Cannot add more than 20 members.")
 
         new_member = TeamMember(user_id=user_id_to_add, roles=roles)
         self._members[user_id_to_add] = new_member
@@ -104,10 +115,10 @@ class Team:
         member_to_remove = self.get_member(user_id_to_remove)
 
         if not member_to_remove:
-            raise ValueError("Member not found in the team.")
+            raise NotFoundException("Member not found in the team.")
 
         if TeamRoleEnum.OWNER in member_to_remove.roles:
-            raise ValueError("Cannot remove the owner of the team.")
+            raise IncorrectOperationException("Cannot remove the owner of the team.")
 
         del self._members[user_id_to_remove]
 
@@ -116,7 +127,7 @@ class Team:
     def assign_role_to_member(self, user_id: uuid.UUID, role_to_add: TeamRoleEnum):
         member = self.get_member(user_id)
         if not member:
-            raise ValueError("Member not found in the team.")
+            raise NotFoundException("Member not found in the team.")
 
         member.roles.add(role_to_add)
         print(f"Role '{role_to_add.value}' assigned to user {user_id}.")
@@ -125,16 +136,16 @@ class Team:
     def revoke_role_from_member(self, user_id: uuid.UUID, role_to_remove: TeamRoleEnum):
         member = self.get_member(user_id)
         if not member:
-            raise ValueError("Member not found in the team.")
+            raise NotFoundException("Member not found in the team.")
 
         if role_to_remove == TeamRoleEnum.OWNER:
-            raise ValueError("The OWNER role cannot be revoked.")
+            raise IncorrectOperationException("The OWNER role cannot be revoked.")
 
         if len(member.roles) == 1 and role_to_remove in member.roles:
-            raise ValueError("A member must have at least one role.")
+            raise InsufficientMemberRolesException("A member must have at least one role.")
 
         if role_to_remove not in member.roles:
-            raise ValueError("User does not have that role.")
+            raise NotFoundException("User does not have that role.")
 
         member.roles.remove(role_to_remove)
         print(f"Role '{role_to_remove.value}' revoked from user {user_id}.")
@@ -144,12 +155,12 @@ class Team:
 
         member = self.get_member(user_id)
         if not member:
-            raise ValueError("Member not found in the team.")
+            raise NotFoundException("Member not found in the team.")
 
         if TeamRoleEnum.OWNER in new_roles:
-            raise ValueError("The owner's role cannot be modified via this method.")
+            raise IncorrectOperationException("The owner's role cannot be modified via this method.")
         if not new_roles:
-            raise ValueError("A member must have at least one role.")
+            raise InsufficientMemberRolesException("A member must have at least one role.")
 
         member.roles.clear()
         member.roles.update(new_roles)

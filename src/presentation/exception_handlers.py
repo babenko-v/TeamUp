@@ -5,8 +5,37 @@ from fastapi.responses import JSONResponse
 
 from application.auth.exceptions import IncorrectLoginData
 from application.projects.exceptions import TooManyParticipationException, TooManyProjectsException
-from application.shared.exceptions import NotFoundException, AccessDeniedException, ValidationException, AlreadyExistsException
+from application.shared.exceptions import (
+    NotFoundException as AppNotFoundException,
+    AccessDeniedException,
+    ValidationException,
+    AlreadyExistsException
+)
 from application.teams.exceptions import TooManyTeamException
+
+from domain.shared.exception import (
+    InvalidDataException,
+    IncorrectOperationException,
+    NotFoundException as DomainNotFoundException
+)
+from domain.user.exception import SamePasswordException
+from domain.team.exception import (
+    UserAlreadyMemberTeamException,
+    ExceededLimitMembersException,
+    InsufficientMemberRolesException
+)
+from domain.shared.exception import (
+    ExceededLimitTechnologiesException,
+    InsufficientTechnologiesException,
+    TechnologyAlreadyInListException
+)
+from domain.project.exception import (
+    UserAlreadyParticipantProjectException,
+    ExceededLimitParticipantsException,
+    ExceededLimitRolesException,
+    InsufficientParticipantRolesException,
+    StatusAlreadyActiveException
+)
 
 
 def create_error_response(status_code: int, message: str):
@@ -22,41 +51,98 @@ def create_error_response(status_code: int, message: str):
 
 # --- Handlers ---
 
+# 401 Unauthorized
 async def incorrect_login_handler(request: Request, exc: IncorrectLoginData):
     return create_error_response(status.HTTP_401_UNAUTHORIZED, str(exc))
 
 
-async def not_found_handler(request: Request, exc: NotFoundException):
-    return create_error_response(status.HTTP_404_NOT_FOUND, str(exc))
-
-
+# 403 Forbidden
 async def access_denied_handler(request: Request, exc: AccessDeniedException):
     return create_error_response(status.HTTP_403_FORBIDDEN, str(exc))
 
 
-async def validation_handler(request: Request, exc: ValidationException):
+# 404 Not Found
+async def not_found_handler(
+        request: Request,
+        exc: Union[AppNotFoundException, DomainNotFoundException]
+):
+    return create_error_response(status.HTTP_404_NOT_FOUND, str(exc))
+
+
+# 400 Bad Request
+async def bad_request_handler(
+        request: Request,
+        exc: Union[
+            ValidationException,
+            InvalidDataException,
+            IncorrectOperationException,
+            InsufficientParticipantRolesException,
+            InsufficientTechnologiesException,
+            InsufficientMemberRolesException,
+            SamePasswordException
+        ]
+):
     return create_error_response(status.HTTP_400_BAD_REQUEST, str(exc))
 
 
-async def already_exists_handler(request: Request, exc: AlreadyExistsException):
+# 409 Conflict
+async def conflict_handler(
+        request: Request,
+        exc: Union[
+            AlreadyExistsException,
+                                    ###       Limits (Application)       ###
+            TooManyParticipationException,
+            TooManyProjectsException,
+            TooManyTeamException,
+                                    ###       Limits (Domain)       ###
+            ExceededLimitParticipantsException,
+            ExceededLimitRolesException,
+            ExceededLimitTechnologiesException,
+            ExceededLimitMembersException,
+                                    ###       State conflict & duplicates       ###
+            StatusAlreadyActiveException,
+            UserAlreadyParticipantProjectException,
+            UserAlreadyMemberTeamException,
+            TechnologyAlreadyInListException
+        ]
+):
     return create_error_response(status.HTTP_409_CONFLICT, str(exc))
 
 
-async def limits_handler(request: Request,
-                         exc: Union[TooManyParticipationException,
-                         TooManyProjectsException,
-                         TooManyTeamException]):
-    return create_error_response(status.HTTP_409_CONFLICT, str(exc))
-
+# --- Registration exception handlers  ---
 
 def setup_exception_handlers(app):
+    # 401
     app.add_exception_handler(IncorrectLoginData, incorrect_login_handler)
-    app.add_exception_handler(NotFoundException, not_found_handler)
-    app.add_exception_handler(AccessDeniedException, access_denied_handler)
-    app.add_exception_handler(ValidationException, validation_handler)
-    app.add_exception_handler(AlreadyExistsException, already_exists_handler)
 
-    # Ліміти
-    app.add_exception_handler(TooManyParticipationException, limits_handler)
-    app.add_exception_handler(TooManyProjectsException, limits_handler)
-    app.add_exception_handler(TooManyTeamException, limits_handler)
+    # 403
+    app.add_exception_handler(AccessDeniedException, access_denied_handler)
+
+    # 404 (App + Domain)
+    app.add_exception_handler(AppNotFoundException, not_found_handler)
+    app.add_exception_handler(DomainNotFoundException, not_found_handler)
+
+    # 400 (App + Domain)
+    app.add_exception_handler(ValidationException, bad_request_handler)
+    app.add_exception_handler(InvalidDataException, bad_request_handler)
+    app.add_exception_handler(IncorrectOperationException, bad_request_handler)
+    app.add_exception_handler(InsufficientParticipantRolesException, bad_request_handler)
+    app.add_exception_handler(InsufficientTechnologiesException, bad_request_handler)
+    app.add_exception_handler(InsufficientMemberRolesException, bad_request_handler)
+    app.add_exception_handler(SamePasswordException, bad_request_handler)
+
+    # 409 (App + Domain)
+    app.add_exception_handler(AlreadyExistsException, conflict_handler)
+    # App Limits
+    app.add_exception_handler(TooManyParticipationException, conflict_handler)
+    app.add_exception_handler(TooManyProjectsException, conflict_handler)
+    app.add_exception_handler(TooManyTeamException, conflict_handler)
+    # Domain Limits & Conflicts
+    app.add_exception_handler(ExceededLimitParticipantsException, conflict_handler)
+    app.add_exception_handler(ExceededLimitRolesException, conflict_handler)
+    app.add_exception_handler(ExceededLimitTechnologiesException, conflict_handler)
+    app.add_exception_handler(ExceededLimitMembersException, conflict_handler)
+    app.add_exception_handler(StatusAlreadyActiveException, conflict_handler)
+    app.add_exception_handler(UserAlreadyParticipantProjectException, conflict_handler)
+    app.add_exception_handler(UserAlreadyMemberTeamException, conflict_handler)
+    app.add_exception_handler(TechnologyAlreadyInListException, conflict_handler)

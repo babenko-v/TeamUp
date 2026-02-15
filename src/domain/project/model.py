@@ -6,6 +6,21 @@ from domain.project.enum import ProjectRoleEnum, StatusProjectEnum
 from domain.shared.enum import TechnologyEnum
 from domain.shared.value_object import TechValueObject
 
+from domain.shared.exception import (
+    IncorrectOperationException,
+    NotFoundException
+)
+
+from domain.project.exception import (
+    UserAlreadyParticipantProjectException,
+    ExceededLimitParticipantsException,
+    ExceededLimitRolesException,
+    InsufficientParticipantRolesException,
+    StatusAlreadyActiveException
+)
+
+
+
 @dataclasses.dataclass(frozen=True)
 class ProjectParticipant:
     user_id: uuid.UUID
@@ -119,13 +134,13 @@ class Project:
     def add_participant(self, user_id_to_add: uuid.UUID, roles: Set[ProjectRoleEnum]):
 
         if user_id_to_add in self._participants:
-            raise ValueError(f"User {user_id_to_add} is already a participant.")
+            raise UserAlreadyParticipantProjectException(f"User {user_id_to_add} is already a participant.")
         if not roles:
-            raise ValueError("Cannot add a participant with no roles.")
+            raise IncorrectOperationException("Cannot add a participant with no roles.")
         if ProjectRoleEnum.MANAGER in roles:
-            raise ValueError("Cannot add another manager to the team.")
+            raise IncorrectOperationException("Cannot add another manager to the team.")
         if len(self._participants) > 10:
-            raise ValueError("Cannot add more than 10 participants.")
+            raise ExceededLimitParticipantsException("Cannot add more than 10 participants.")
 
         self._participants[user_id_to_add] = ProjectParticipant(user_id=user_id_to_add, roles=roles)
 
@@ -133,9 +148,9 @@ class Project:
 
         participant = self._participants.get(user_id_to_remove)
         if not participant:
-            raise ValueError("Participant not found in the project.")
+            raise NotFoundException("Participant not found in the project.")
         if ProjectRoleEnum.MANAGER in participant.roles:
-            raise ValueError("The project manager cannot be removed.")
+            raise IncorrectOperationException("The project manager cannot be removed.")
 
         del self._participants[user_id_to_remove]
 
@@ -153,13 +168,13 @@ class Project:
     def assign_role_to_participant(self, user_id: uuid.UUID, role_to_add: ProjectRoleEnum):
         participant = self.get_participant(user_id)
         if not participant:
-            raise ValueError("Member not found in the team.")
+            raise NotFoundException("Participant not found in the team.")
 
         if ProjectRoleEnum.MANAGER in participant.roles:
-            raise ValueError("The project manager cannot be assigned.")
+            raise IncorrectOperationException("The project manager cannot be assigned.")
 
         if len(participant.roles) >= 4:
-            raise ValueError("The roles limit for a single participant has been reached")
+            raise ExceededLimitRolesException("The roles limit for a single participant has been reached")
 
         participant.roles.add(role_to_add)
         print(f"Role '{role_to_add.value}' assigned to user {user_id}.")
@@ -167,13 +182,13 @@ class Project:
     def revoke_role_from_participant(self, user_id: uuid.UUID, role_to_remove: ProjectRoleEnum):
         participant = self.get_participant(user_id)
         if not participant:
-            raise ValueError("Participant not found in the team.")
+            raise NotFoundException("Participant not found in the team.")
 
         if role_to_remove == ProjectRoleEnum.MANAGER:
-            raise ValueError("The MANAGER role cannot be revoked.")
+            raise IncorrectOperationException("The MANAGER role cannot be revoked.")
 
         if role_to_remove not in participant.roles:
-            raise ValueError("User does not have that role.")
+            raise NotFoundException("User does not have that role.")
 
         participant.roles.remove(role_to_remove)
         print(f"Role '{role_to_remove.value}' revoked from user {user_id}.")
@@ -182,14 +197,14 @@ class Project:
 
         participant = self.get_participant(user_id)
         if not participant:
-            raise ValueError("participant not found in the team.")
+            raise NotFoundException("Participant not found in the team.")
 
         if ProjectRoleEnum.MANAGER in new_roles:
-            raise ValueError("The participant's role cannot be modified via this method.")
+            raise IncorrectOperationException("The participant's role cannot be modified via this method.")
         if not new_roles:
-            raise ValueError("A participant must have at least one role.")
+            raise InsufficientParticipantRolesException("A participant must have at least one role.")
         if len(new_roles) > 5:
-            raise ValueError("A participant must have at most 5 roles.")
+            raise ExceededLimitRolesException("A participant must have at most 5 roles.")
 
         participant.roles.clear()
         participant.roles.update(new_roles)
@@ -197,8 +212,8 @@ class Project:
 
     def change_status(self, new_status: StatusProjectEnum):
         if self.status == new_status:
-            raise ValueError("This status is already a active.")
+            raise StatusAlreadyActiveException("This status is already a active.")
         if new_status == StatusProjectEnum.COMPLETED.value:
-            raise ValueError("Cannot change status of project when it is completed.")
+            raise IncorrectOperationException("Cannot change status of project when it is completed.")
 
         self.status = new_status

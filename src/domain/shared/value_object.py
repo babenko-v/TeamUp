@@ -3,6 +3,14 @@ from typing import Set
 
 from domain.shared.enum import TechnologyEnum
 
+from domain.shared.exception import InvalidDataException, NotFoundException
+
+from domain.shared.exception import (
+    ExceededLimitTechnologiesException,
+    InsufficientTechnologiesException,
+    TechnologyAlreadyInListException
+)
+
 
 @dataclass(frozen=True)
 class TechValueObject:
@@ -11,24 +19,24 @@ class TechValueObject:
 
     def __post_init__(self):
         if len(self.description) < 10:
-            raise ValueError("Description must be at least 10 characters long")
+            raise InvalidDataException("Description must be at least 10 characters long")
         if not self.technologies:
-            raise ValueError("Technologies must not be empty")
+            raise InsufficientTechnologiesException("Technologies must not be empty")
         if len(self.technologies) > 10:
-            raise ValueError("Project cannot have more than 10 technologies.")
+            raise ExceededLimitTechnologiesException("Project cannot have more than 10 technologies.")
 
     def with_add_tech(self, technology: TechnologyEnum) -> 'TechValueObject':
         if technology in self.technologies:
-            raise ValueError("Technology already exists in the project.")
+            raise TechnologyAlreadyInListException("Technology already exists in the project.")
 
         new_stack = self.technologies | {technology}
         return TechValueObject(self.description, new_stack)
 
     def with_remove_tech(self, technology: TechnologyEnum) -> 'TechValueObject':
         if len(self.technologies) <= 1:
-            raise ValueError("Project must have at least one technology.")
+            raise InsufficientTechnologiesException("Project must have at least one technology.")
         if technology not in self.technologies:
-            raise ValueError("Technology not found in the stack.")
+            raise NotFoundException("Technology not found in the stack.")
 
         new_stack = {t for t in self.technologies if t != technology}
         return TechValueObject(self.description, new_stack)
