@@ -1,8 +1,21 @@
 import uuid
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Set
 
-from domain.notification.enum import NotificationTypeEnum, NotificationStatusEnum
+from domain.notification.enum import (
+    NotificationTypeEnum,
+    NotificationStatusEnum,
+    InviteNotificationStatusEnumResolutionEnum
+)
+
+from domain.project.enum import ProjectRoleEnum
+from domain.team.enum import TeamRoleEnum
+
+
+from domain.shared.exception import (
+    IncorrectOperationException,
+    InvalidDataException
+)
 
 class Notification:
     def __init__(
@@ -27,6 +40,12 @@ class Notification:
     @property
     def type(self) -> NotificationTypeEnum:
         return self._type
+
+    def archive(self):
+        self.status = NotificationStatusEnum.ARCHIVED
+
+    def revoke(self):
+        self.status = NotificationStatusEnum.REVOKED
 
     def mark_as_read(self):
         if self.is_read:
@@ -93,16 +112,83 @@ class TeamInviteNotification(Notification):
     def __init__(
             self,
             team_id: uuid.UUID,
-            project_id: Optional[uuid.UUID],
-            roles_id: List[int],
+            roles: Set[TeamRoleEnum],  # ТІЛЬКИ командні ролі!
+            resolution_status: InviteNotificationStatusEnumResolutionEnum = InviteNotificationStatusEnumResolutionEnum.PENDING,
             **kwargs
     ):
         super().__init__(**kwargs)
-        self.team_id = team_id
-        self.project_id = project_id
-        self.roles_id = roles_id
         self._type = NotificationTypeEnum.TEAM_INVITE
+        self.team_id = team_id
+        self.resolution_status = resolution_status
 
+        self._validate_and_set_roles(roles)
+
+    def _validate_and_set_roles(self, roles: Set[TeamRoleEnum]):
+        if not roles:
+            raise InvalidDataException("Team invite must contain at least one role.")
+        if not all(isinstance(role, TeamRoleEnum) for role in roles):
+            raise InvalidDataException("Invalid roles for Team Invite.")
+
+        self.roles = roles
+
+    def update(
+            self,
+            recipient_id: Optional[uuid.UUID] = None,
+            new_status: Optional[NotificationStatusEnum] = None,
+            new_team_id: Optional[uuid.UUID] = None,
+            **kwargs
+    ):
+
+        super().update(recipient_id=recipient_id, **kwargs)
+
+        if new_team_id:
+            if new_team_id == self.team_id:
+                raise ValueError("Team id cannot be the same as team_id.")
+            self.team_id = new_team_id
+
+    def accept(self):
+        if self.status != NotificationStatusEnum.ACTIVE:
+            raise IncorrectOperationException("Cannot accept an inactive invite.")
+        if self.resolution_status != InviteNotificationStatusEnumResolutionEnum.PENDING:
+            raise IncorrectOperationException(f"Invite is already {self.resolution_status.value}.")
+
+        self.resolution_status = InviteNotificationStatusEnumResolutionEnum.ACCEPTED
+        self.mark_as_read()
+
+    def reject(self):
+        if self.status != NotificationStatusEnum.ACTIVE:
+            raise IncorrectOperationException("Cannot reject an inactive invite.")
+        if self.resolution_status != InviteNotificationStatusEnumResolutionEnum.PENDING:
+            raise IncorrectOperationException(f"Invite is already {self.resolution_status.value}.")
+
+        self.resolution_status = InviteNotificationStatusEnumResolutionEnum.REJECTED
+        self.mark_as_read()
+
+
+class ProjectInviteNotification(Notification):
+    def __init__(
+            self,
+            project_id: uuid.UUID,
+            team_id: uuid.UUID,
+            roles: Set[ProjectRoleEnum],
+            resolution_status: InviteNotificationStatusEnumResolutionEnum = InviteNotificationStatusEnumResolutionEnum.PENDING,
+            **kwargs
+    ):
+        super().__init__(**kwargs)
+        self._type = NotificationTypeEnum.PROJECT_INVITE
+        self.project_id = project_id
+        self.team_id = team_id
+        self.resolution_status = resolution_status
+
+        self._validate_and_set_roles(roles)
+
+    def _validate_and_set_roles(self, roles: Set[ProjectRoleEnum]):
+        if not roles:
+            raise InvalidDataException("Project invite must contain at least one role.")
+        if not all(isinstance(role, ProjectRoleEnum) for role in roles):
+            raise InvalidDataException("Invalid roles for Project Invite.")
+
+        self.roles = roles
 
     def update(
             self,
@@ -117,6 +203,25 @@ class TeamInviteNotification(Notification):
         if new_project_id:
             if new_project_id == self.project_id:
                 raise ValueError("Project id cannot be the same as team_id.")
+            self.project_id = new_project_id
+
+    def accept(self):
+        if self.status != NotificationStatusEnum.ACTIVE:
+            raise IncorrectOperationException("Cannot accept an inactive invite.")
+        if self.resolution_status != InviteNotificationStatusEnumResolutionEnum.PENDING:
+            raise IncorrectOperationException(f"Invite is already {self.resolution_status.value}.")
+
+        self.resolution_status = InviteNotificationStatusEnumResolutionEnum.ACCEPTED
+        self.mark_as_read()
+
+    def reject(self):
+        if self.status != NotificationStatusEnum.ACTIVE:
+            raise IncorrectOperationException("Cannot reject an inactive invite.")
+        if self.resolution_status != InviteNotificationStatusEnumResolutionEnum.PENDING:
+            raise IncorrectOperationException(f"Invite is already {self.resolution_status.value}.")
+
+        self.resolution_status = InviteNotificationStatusEnumResolutionEnum.REJECTED
+        self.mark_as_read()
 
 
 
@@ -137,9 +242,19 @@ class NotificationFactory:
         elif type == NotificationTypeEnum.TEAM_INVITE:
             return TeamInviteNotification(
                 team_id=specific_data["team_id"],
-                project_id=specific_data.get("project_id"),
                 roles_id=specific_data["roles_id"],
+                resolution_status=specific_data["resolution_status"],
                 **base_data
             )
+
+        elif type == NotificationTypeEnum.PROJECT_INVITE:
+            return TeamInviteNotification(
+                team_id=specific_data["team_id"],
+                project_id=specific_data.get("project_id"),
+                roles_id=specific_data["roles_id"],
+                resolution_status=specific_data["resolution_status"],
+                **base_data
+            )
+
 
         raise ValueError(f"Unknown notification type: {type}")
