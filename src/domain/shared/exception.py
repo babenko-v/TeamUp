@@ -1,5 +1,4 @@
 class DomainBaseException(Exception):
-    """Базовий клас для всіх бізнес-помилок."""
     pass
 
 class InvalidDataException(DomainBaseException):
