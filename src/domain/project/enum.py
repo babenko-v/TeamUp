@@ -8,7 +8,7 @@ class StatusProjectEnum(Enum):
     COMPLETED = 'Completed'
 
 
-class ProjectRoleEnum(Enum):
+class ProjectParticipantRoleEnum(Enum):
     MANAGER = "Project Manager"
     DEVELOPER = "Developer"
     QA = "QA Engineer"

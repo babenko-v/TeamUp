@@ -3,7 +3,7 @@ from typing import Optional, Set, List
 
 from pydantic import BaseModel, Field, HttpUrl
 
-from domain.project.enum import ProjectRoleEnum, StatusProjectEnum
+from domain.project.enum import ProjectParticipantRoleEnum, StatusProjectEnum
 from domain.shared.enum import TechnologyEnum
 
 
@@ -57,21 +57,21 @@ class SetTechnologiesDTO(BaseModel):
         ### PARTICIPANTS' ROLES DTO ###
 class AssignProjectRoleDTO(BaseModel):
     user_id: uuid.UUID
-    role_to_assign: ProjectRoleEnum
+    role_to_assign: ProjectParticipantRoleEnum
 
 class RevokeProjectRoleDTO(BaseModel):
     user_id: uuid.UUID
-    role_to_revoke: ProjectRoleEnum
+    role_to_revoke: ProjectParticipantRoleEnum
 
 class SetProjectRolesDTO(BaseModel):
     user_id: uuid.UUID
-    roles: Set[ProjectRoleEnum] = Field(..., min_length=1)
+    roles: Set[ProjectParticipantRoleEnum] = Field(..., min_length=1)
 
 
         ### PARTICIPANTS DTO ###
 class AddProjectParticipantDTO(BaseModel):
     user_id: uuid.UUID
-    roles: Set[ProjectRoleEnum] = Field(..., min_length=1)
+    roles: Set[ProjectParticipantRoleEnum] = Field(..., min_length=1)
 
 class BatchAddParticipantsDTO(BaseModel):
     project_id: uuid.UUID

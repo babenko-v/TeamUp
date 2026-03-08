@@ -8,7 +8,7 @@ from domain.notification.enum import (
     InviteNotificationStatusEnumResolutionEnum
 )
 
-from domain.project.enum import ProjectRoleEnum
+from domain.project.enum import ProjectParticipantRoleEnum
 from domain.team.enum import TeamRoleEnum
 
 
@@ -170,7 +170,7 @@ class ProjectInviteNotification(Notification):
             self,
             project_id: uuid.UUID,
             team_id: uuid.UUID,
-            roles: Set[ProjectRoleEnum],
+            roles: Set[ProjectParticipantRoleEnum],
             resolution_status: InviteNotificationStatusEnumResolutionEnum = InviteNotificationStatusEnumResolutionEnum.PENDING,
             **kwargs
     ):
@@ -182,10 +182,10 @@ class ProjectInviteNotification(Notification):
 
         self._validate_and_set_roles(roles)
 
-    def _validate_and_set_roles(self, roles: Set[ProjectRoleEnum]):
+    def _validate_and_set_roles(self, roles: Set[ProjectParticipantRoleEnum]):
         if not roles:
             raise InvalidDataException("Project invite must contain at least one role.")
-        if not all(isinstance(role, ProjectRoleEnum) for role in roles):
+        if not all(isinstance(role, ProjectParticipantRoleEnum) for role in roles):
             raise InvalidDataException("Invalid roles for Project Invite.")
 
         self.roles = roles

@@ -16,7 +16,7 @@ from application.projects.dto import (
 )
 from domain.project.model import Project as DomainProject
 from domain.user.model import User as DomainUser
-from domain.project.enum import ProjectRoleEnum, StatusProjectEnum
+from domain.project.enum import ProjectParticipantRoleEnum, StatusProjectEnum
 
 from application.uow.interfaces import IUnitOfWork
 
@@ -32,7 +32,7 @@ class ProjectService:
         self.MAX_AMOUNT_OF_PROJECT_PER_TEAM = 10
 
     async def _get_project_and_check_permissions(
-            self, project_id: uuid.UUID, user_id: uuid.UUID, required_role: List[ProjectRoleEnum] | ProjectRoleEnum = None
+            self, project_id: uuid.UUID, user_id: uuid.UUID, required_role: List[ProjectParticipantRoleEnum] | ProjectParticipantRoleEnum = None
     ) -> DomainProject:
 
         project = await self.uow.projects.get_by_id(project_id)
@@ -108,7 +108,7 @@ class ProjectService:
                              update_data: ProjectUpdateDTO) -> ProjectDTO:
         async with self.uow:
             project = await self._get_project_and_check_permissions(
-                project_id, current_user.id, required_role=ProjectRoleEnum.MANAGER
+                project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
             )
 
             if update_data.name and update_data.name != project.name:
@@ -127,7 +127,7 @@ class ProjectService:
     async def delete_project(self, project_id: uuid.UUID, current_user: DomainUser):
         async with self.uow:
             project = await self._get_project_and_check_permissions(
-                project_id, current_user.id, required_role=ProjectRoleEnum.MANAGER
+                project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
             )
 
             await self.uow.projects.delete(project_id)
@@ -138,7 +138,7 @@ class ProjectService:
     async def add_technology(self, dto: AddTechnologyDTO, current_user: DomainUser):
         async with self.uow:
             project = await self._get_project_and_check_permissions(
-                dto.project_id, current_user.id, required_role=ProjectRoleEnum.MANAGER
+                dto.project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
             )
 
             project.add_technology(dto.technology)
@@ -147,7 +147,7 @@ class ProjectService:
     async def remove_technology(self, dto: RemoveTechnologyDTO, current_user: DomainUser):
         async with self.uow:
             project = await self._get_project_and_check_permissions(
-                dto.project_id, current_user.id, required_role=ProjectRoleEnum.MANAGER
+                dto.project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
             )
 
             project.remove_technology(dto.technology)
@@ -156,7 +156,7 @@ class ProjectService:
     async def set_technologies(self, dto: SetTechnologiesDTO, current_user: DomainUser):
         async with self.uow:
             project = await self._get_project_and_check_permissions(
-                dto.project_id, current_user.id, required_role=ProjectRoleEnum.MANAGER
+                dto.project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
             )
 
             project.set_technologies(dto.technologies)
@@ -169,7 +169,7 @@ class ProjectService:
                                          current_user: DomainUser):
         async with self.uow:
             project = await self._get_project_and_check_permissions(
-                project_id, current_user.id, required_role=ProjectRoleEnum.MANAGER
+                project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
             )
 
             project.assign_role_to_participant(dto.user_id, dto.role_to_assign)
@@ -179,7 +179,7 @@ class ProjectService:
                                            current_user: DomainUser):
         async with self.uow:
             project = await self._get_project_and_check_permissions(
-                project_id, current_user.id, required_role=ProjectRoleEnum.MANAGER
+                project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
             )
 
             project.revoke_role_from_participant(dto.user_id, dto.role_to_revoke)
@@ -188,7 +188,7 @@ class ProjectService:
     async def set_participant_roles(self, project_id: uuid.UUID, dto: SetProjectRolesDTO, current_user: DomainUser):
         async with self.uow:
             project = await self._get_project_and_check_permissions(
-                project_id, current_user.id, required_role=ProjectRoleEnum.MANAGER
+                project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
             )
 
             project.set_participant_roles(dto.user_id, dto.roles)
@@ -201,7 +201,7 @@ class ProjectService:
 
         async with self.uow:
             project = await self._get_project_and_check_permissions(
-                dto.project_id, current_user.id, required_role=ProjectRoleEnum.MANAGER
+                dto.project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
             )
 
             team = await self.uow.teams.get_by_id(project.team_id)
@@ -237,7 +237,7 @@ class ProjectService:
             is_manager = False
 
             participant = project.get_participant(current_user.id)
-            if participant and ProjectRoleEnum.MANAGER in participant.roles:
+            if participant and ProjectParticipantRoleEnum.MANAGER in participant.roles:
                 is_manager = True
 
             for user_id_to_remove in dto.user_ids:

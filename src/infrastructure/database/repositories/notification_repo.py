@@ -24,7 +24,7 @@ from domain.notification.enum import (
 )
 
 from domain.team.enum import TeamRoleEnum
-from domain.project.enum import ProjectRoleEnum
+from domain.project.enum import ProjectParticipantRoleEnum
 
 
 class NotificationRepository:
@@ -66,7 +66,7 @@ class NotificationRepository:
             return ProjectInviteNotification(
                 project_id=uuid.UUID(payload["project_id"]),
                 team_id=uuid.UUID(payload["team_id"]),
-                roles={ProjectRoleEnum(r) for r in payload.get("roles", [])},
+                roles={ProjectParticipantRoleEnum(r) for r in payload.get("roles", [])},
                 resolution_status=InviteNotificationStatusEnumResolutionEnum(
                     payload.get("resolution_status", "Pending")),
                 **base_data
@@ -104,7 +104,7 @@ class NotificationRepository:
         result = await self.session.execute(stmt)
         type_id = result.scalar_one_or_none()
         if type_id is None:
-            raise ValueError(f"Notification type '{name}' not found in dictionary table.")
+            raise ValueError(f"Notification type '{name}' not found")
         return type_id
 
     async def _get_status_id_by_name(self, name: str) -> int:
@@ -112,7 +112,7 @@ class NotificationRepository:
         result = await self.session.execute(stmt)
         status_id = result.scalar_one_or_none()
         if status_id is None:
-            raise ValueError(f"Notification status '{name}' not found in dictionary table.")
+            raise ValueError(f"Notification status '{name}' not found")
         return status_id
 
 

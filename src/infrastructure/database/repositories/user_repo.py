@@ -8,7 +8,12 @@ from sqlalchemy.orm import selectinload
 from application.users.interfaces import IUserRepository
 
 from domain.user.model import User as DomainUser
-from infrastructure.database.models.users import User as DBUser, UserPlatformRole, SocialMediaData
+from infrastructure.database.models.users import (
+    User as DBUser,
+    UserPlatformRole,
+    SocialMediaData,
+    StatusUser as DbStatusUser
+)
 from infrastructure.database.models.teams import TeamMember as DBTeamMember
 
 
@@ -25,7 +30,7 @@ class UserRepository(IUserRepository):
         db_user.avatar_url = domain_user.avatar_url
 
         if domain_user.status_user:
-            db_user.status_id = domain_user.status_user.value
+            db_user.status_id = self._get_status_id_by_name(domain_user.status_user.value)
 
         if domain_user.platform_role:
             new_roles = [
@@ -39,6 +44,15 @@ class UserRepository(IUserRepository):
             db_user.social_media = SocialMediaData()
         db_user.social_media.github_url = domain_user.github_url
         db_user.social_media.linkedin_url = domain_user.linkedin_url
+
+
+    async def _get_status_id_by_name(self, name: str) -> int:
+        stmt = select(DbStatusUser.id).where(DbStatusUser.name == name)
+        result = await self.session.execute(stmt)
+        status_id = result.scalar_one_or_none()
+        if status_id is None:
+            raise ValueError(f"User status '{name}' not found")
+        return status_id
 
 
 

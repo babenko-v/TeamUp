@@ -6,10 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from application.projects.interfaces import IProjectRepository
-from infrastructure.database.models.projects import (Project as DBProject, ProjectParticipant as DBProjectParticipant,
-                                                     TechnologyToProject as DBTechnologyToProject)
+from infrastructure.database.models.projects import (Project as DBProject,
+                                                     ProjectParticipant as DBProjectParticipant,
+                                                     ProjectParticipantRole as DBProjectParticipantRole,
+                                                     TechnologyToProject as DBTechnologyToProject,
+                                                     StatusProject as DBStatusProject)
 from domain.project.model import Project as DomainProject, ProjectParticipant as DomainProjectParticipant
-from domain.project.enum import ProjectRoleEnum, StatusProjectEnum
+from domain.project.enum import ProjectParticipantRoleEnum, StatusProjectEnum
 from domain.shared.enum import TechnologyEnum
 from domain.shared.value_object import TechValueObject
 
@@ -72,13 +75,29 @@ class ProjectRepository(IProjectRepository):
                 )
                 self.session.add(new_tech_link)
 
+    async def _get_status_id_by_name(self, name: str) -> int:
+        stmt = select(DBStatusProject.id).where(DBStatusProject.name == name)
+        result = await self.session.execute(stmt)
+        status_id = result.scalar_one_or_none()
+        if status_id is None:
+            raise ValueError(f"Project status '{name}' not found.")
+        return status_id
+
+    async def _get_participant_role_id_by_name(self, name: str) -> int:
+        stmt = select(DBProjectParticipantRole.id).where(DBProjectParticipantRole.name == name)
+        result = await self.session.execute(stmt)
+        status_id = result.scalar_one_or_none()
+        if status_id is None:
+            raise ValueError(f"Participant role '{name}' not found.")
+        return status_id
+
 
     def _to_domain(self, db_project: DBProject) -> DomainProject:
 
         participants = {}
         for db_part in db_project.project_participant:
 
-            role_enum = ProjectRoleEnum(db_part.role_id)
+            role_enum = ProjectParticipantRoleEnum(db_part.role_id)
 
             participants[db_part.user_id] = DomainProjectParticipant(
                 user_id=db_part.user_id,

@@ -1,16 +1,19 @@
 import uuid
 from typing import List, Optional
 
-from sqlalchemy import select, delete, func
+from sqlalchemy import select, delete, func, exists
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from application.teams.interfaces import ITeamRepository
-
 from domain.team.model import Team as DomainTeam, TeamMember as DomainTeamMember
-
-from infrastructure.database.models import TeamMember as DBTeamMember, Team as DBTeam, TeamRole as DBTeamRole
 from domain.team.enum import TeamRoleEnum
+
+from infrastructure.database.models import (
+    TeamMember as DBTeamMember,
+    Team as DBTeam,
+    TeamRole as DBTeamRole
+)
 
 
 class TeamRepository(ITeamRepository):
@@ -18,15 +21,20 @@ class TeamRepository(ITeamRepository):
         self.session = session
 
     def _to_domain(self, db_team: DBTeam) -> DomainTeam:
-        domain_members = {
-            db_member.user_id: DomainTeamMember(
-                db_member.user_id,
-                db_member.roles,
-            )
-            for db_member in db_team.team_member
-        }
+        domain_members = {}
 
-        domain_team = DomainTeam._reconstitute(
+        for db_member in db_team.team_member:
+            role_enum = TeamRoleEnum(db_member.role_id)
+
+            if db_member.user_id not in domain_members:
+                domain_members[db_member.user_id] = DomainTeamMember(
+                    user_id=db_member.user_id,
+                    roles={role_enum}
+                )
+            else:
+                domain_members[db_member.user_id].roles.add(role_enum)
+
+        return DomainTeam._reconstitute(
             id=db_team.id,
             name=db_team.name,
             description=db_team.description,
@@ -34,117 +42,101 @@ class TeamRepository(ITeamRepository):
             members=domain_members
         )
 
-        return domain_team
+    def _mapper_db_team_from_domain(self, db_team: DBTeam, domain_team: DomainTeam) -> None:
+        db_team.name = domain_team.name
+        db_team.description = domain_team.description
+        db_team.logo = domain_team.logo
+
+        if domain_team.members:
+            current_members_map = {
+                (member.user_id, member.role_id): member for member in db_team.team_member
+            }
+
+            target_members = set()
+            for user_id, domain_member in domain_team.members.items():
+                for role in domain_member.roles:
+                    target_members.add((user_id, role.value))
+
+            new_db_members = []
+
+
+            for (user_id, role_id), db_member in current_members_map.items():
+                if (user_id, role_id) in target_members:
+                    new_db_members.append(db_member)
+
+            for (user_id, role_id) in target_members:
+                if (user_id, role_id) not in current_members_map:
+                    new_db_members.append(
+                        DBTeamMember(
+                            team_id=db_team.id,
+                            user_id=user_id,
+                            role_id=role_id
+                        )
+                    )
+
+            db_team.team_member = new_db_members
 
 
     async def get(self) -> List[DomainTeam]:
-        stmt_teams = (select(DBTeam)
-                 .options(selectinload(DBTeam.team_member)))
-
+        stmt_teams = (
+            select(DBTeam)
+            .options(selectinload(DBTeam.team_member))
+        )
         result = await self.session.execute(stmt_teams)
-
         db_teams = result.scalars().all()
-
         return [self._to_domain(db_team) for db_team in db_teams]
 
-
-    async def get_by_id(self, team_id: str) -> Optional[DomainTeam]:
-        stmt_teams = (select(DBTeam)
-                 .where(DBTeam.id == team_id)
-                 .options(
-                    selectinload(DBTeam.team_member)
-                        .selectinload(DBTeamRole.role),
-                    selectinload(DBTeam.team_member)
-                        .selectinload(DBTeamRole.user),
+    async def get_by_id(self, team_id: uuid.UUID) -> Optional[DomainTeam]:
+        stmt_teams = (
+            select(DBTeam)
+            .where(DBTeam.id == team_id)
+            .options(
+                selectinload(DBTeam.team_member).selectinload(DBTeamMember.role),
+                selectinload(DBTeam.team_member).selectinload(DBTeamMember.user)
             )
         )
-
         result = await self.session.execute(stmt_teams)
-
         db_team = result.scalar_one_or_none()
-
         return self._to_domain(db_team) if db_team else None
-
 
     async def get_team_by_name(self, team_name: str) -> Optional[DomainTeam]:
-        stmt_teams = (select(DBTeam)
-                .where(DBTeam.name == team_name)
-                .options(
-                    selectinload(DBTeam.team_member)
-                        .selectinload(DBTeamRole.role),
-                    selectinload(DBTeam.team_member)
-                        .selectinload(DBTeamRole.user),
+        stmt_teams = (
+            select(DBTeam)
+            .where(DBTeam.name == team_name)
+            .options(
+                selectinload(DBTeam.team_member).selectinload(DBTeamMember.role),
+                selectinload(DBTeam.team_member).selectinload(DBTeamMember.user)
             )
         )
-
         result = await self.session.execute(stmt_teams)
-
         db_team = result.scalar_one_or_none()
-
         return self._to_domain(db_team) if db_team else None
 
+    async def add(self, domain_team: DomainTeam) -> DomainTeam:
+        db_team = DBTeam(id=domain_team.id)
+        db_team.team_member = []
 
-    async def add(self, team: DomainTeam) -> DomainTeam:
-        db_team = DBTeam(
-            id=team.id,
-            name=team.name,
-            description=team.description,
-            logo=team.logo,
-        )
-
-        db_team_members = [
-                DBTeamMember(
-                team_id=db_team.id,
-                user_id=team.owner_id,
-                role_id=TeamRoleEnum.OWNER.value,
-            )
-        ]
-
-        db_team.team_member = db_team_members
-
+        self._mapper_db_team_from_domain(db_team, domain_team)
         self.session.add(db_team)
-
-        return db_team
-
-
-    async def delete(self, team_id: uuid.UUID) -> None:
-        stmt_teams = delete(DBTeam).where(DBTeam.id == team_id)
-
-        await self.session.execute(stmt_teams)
-
+        return domain_team
 
     async def update(self, team_data: DomainTeam) -> None:
-        db_team = await self.session.get(DBTeam, team_data.id)
+        stmt = (
+            select(DBTeam)
+            .where(DBTeam.id == team_data.id)
+            .options(selectinload(DBTeam.team_member))
+        )
+        result = await self.session.execute(stmt)
+        db_team = result.scalar_one_or_none()
 
         if not db_team:
             raise ValueError(f"Team with id {team_data.id} does not exist")
 
-        db_team.name = team_data.name
-        db_team.description = team_data.description
-        db_team.logo = team_data.logo
+        self._mapper_db_team_from_domain(db_team, team_data)
 
-        db_members_map = {member.user_id: member for member in db_team.team_member}
-
-        domain_members_map = {member.user_id: member for member in team_data.members}
-
-        new_db_members = []
-        for user_id, domain_member in domain_members_map.items():
-            db_member = db_members_map.get(user_id)
-            if db_member is None:
-                new_db_members.append(
-                    DBTeamMember(
-                        team_id=db_team.id,
-                        user_id=domain_member.user_id,
-                        role_id=list(domain_member.roles)[0].value
-                    )
-                )
-            else:
-                current_role_id = list(domain_member.roles)[0].value
-                if db_member.role_id != current_role_id:
-                    db_member.role_id = current_role_id
-                new_db_members.append(db_member)
-
-        db_team.team_member = new_db_members
+    async def delete(self, team_id: uuid.UUID) -> None:
+        stmt_teams = delete(DBTeam).where(DBTeam.id == team_id)
+        await self.session.execute(stmt_teams)
 
 
     async def is_user_owner_any_team(self, user_id: uuid.UUID) -> bool:
@@ -156,24 +148,19 @@ class TeamRepository(ITeamRepository):
             ).exists()
         )
         result = await self.session.execute(stmt_teams)
-
         return result.scalar()
 
-
     async def exists_team_by_name(self, team_name: str) -> bool:
-        stmt_teams = select(select(DBTeam.id)
-                      .where(DBTeam.name == team_name).exist())
-
+        stmt_teams = select(
+            select(DBTeam.id).where(DBTeam.name == team_name).exists()
+        )
         result = await self.session.execute(stmt_teams)
-
-        db_team = result.scalar()
-
-        return db_team
-
+        return result.scalar()
 
     async def count_teams_for_member(self, user_id: uuid.UUID) -> int:
-        stmt_teams = (select(func.count(DBTeamMember.team_id))
-                .where(DBTeamMember.user_id == user_id))
+        stmt_teams = (
+            select(func.count(DBTeamMember.team_id))
+            .where(DBTeamMember.user_id == user_id)
+        )
         result = await self.session.execute(stmt_teams)
-
         return result.scalar_one()
