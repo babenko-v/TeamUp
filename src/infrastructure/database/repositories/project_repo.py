@@ -233,7 +233,10 @@ class ProjectRepository(IProjectRepository):
         stmt = (
             select(func.count())
             .select_from(DBProjectParticipant)
-            .where(DBProjectParticipant.user_id == user_id)
+            .where(
+                DBProjectParticipant.user_id == user_id,
+                DBProjectParticipant.team_id == team_id
+            )
         )
         result = await self.session.execute(stmt)
         return result.scalar()

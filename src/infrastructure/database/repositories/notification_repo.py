@@ -1,6 +1,6 @@
 import uuid
 from typing import List, Optional
-from sqlalchemy import select, delete, desc
+from sqlalchemy import select, delete, desc, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -26,8 +26,10 @@ from domain.notification.enum import (
 from domain.team.enum import TeamRoleEnum
 from domain.project.enum import ProjectParticipantRoleEnum
 
+from application.notifications.interfaces import INotificationRepository
 
-class NotificationRepository:
+
+class NotificationRepository(INotificationRepository):
     def __init__(self, session: AsyncSession):
         self.session = session
 
@@ -136,6 +138,22 @@ class NotificationRepository:
         return payload
 
 
+
+    async def get(self) -> List[Notification]:
+        stmt = (
+            select(DBNotification)
+            .options(
+                selectinload(DBNotification.type),
+                selectinload(DBNotification.lifecycle_status)
+            )
+            .order_by(desc(DBNotification.created_at))
+        )
+
+
+        result = await self.session.execute(stmt)
+        return [self._to_domain(row) for row in result.scalars().all()]
+
+
     async def get_by_id(self, notification_id: uuid.UUID) -> Optional[Notification]:
         stmt = (
             select(DBNotification)
@@ -156,6 +174,7 @@ class NotificationRepository:
     async def get_all_by_user(
             self,
             user_id: uuid.UUID,
+            team_id: Optional[uuid.UUID] = None,
             only_active: bool = True
     ) -> List[Notification]:
 
@@ -168,6 +187,11 @@ class NotificationRepository:
             )
             .order_by(desc(DBNotification.created_at))
         )
+
+        if team_id is not None:
+            stmt = stmt.where(
+                DBNotification.payload['team_id'].astext == str(team_id)
+            )
 
         if only_active:
             active_status_id = await self._get_status_id_by_name(NotificationStatusEnum.ACTIVE.value)
@@ -204,3 +228,28 @@ class NotificationRepository:
     async def delete(self, notification_id: uuid.UUID) -> None:
         stmt = delete(DBNotification).where(DBNotification.id == notification_id)
         await self.session.execute(stmt)
+
+    async def is_already_exist_invite_notification(self, user_id: uuid.UUID,
+                                                   team_id: Optional[uuid.UUID] = None,
+                                                   only_active: bool = True) -> bool:
+        stmt = (
+            select(func.count())
+            .where(DBNotification.recipient_id == user_id)
+            .options(
+                selectinload(DBNotification.type),
+                selectinload(DBNotification.lifecycle_status)
+            )
+            .order_by(desc(DBNotification.created_at))
+        )
+
+        if team_id is not None:
+            stmt = stmt.where(
+                DBNotification.payload['team_id'].astext == str(team_id)
+            )
+
+        if only_active:
+            active_status_id = await self._get_status_id_by_name(NotificationStatusEnum.ACTIVE.value)
+            stmt = stmt.where(DBNotification.lifecycle_status_id == active_status_id)
+
+        result = await self.session.execute(stmt)
+        return result.scalar()
