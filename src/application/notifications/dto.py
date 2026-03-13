@@ -11,7 +11,7 @@ from pydantic import BaseModel, constr, Field
 
 
         ### BASE MODEL DTO  ###
-class BaseNotificationDTO(BaseModel):
+class NotificationDTO(BaseModel):
     id: uuid.UUID
     recipient_id: uuid.UUID
     sender_id: uuid.UUID
@@ -25,17 +25,20 @@ class BaseNotificationDTO(BaseModel):
     ]
     type: NotificationTypeEnum
 
-class TextNotificationDTO(BaseNotificationDTO):
+    class Config:
+        from_attributes = True
+
+class TextNotificationDTO(NotificationDTO):
     type: Literal[NotificationTypeEnum.TEXT_MESSAGE]
     text: constr(min_length=3, max_length=500)
 
 
-class TeamInviteNotificationDTO(BaseNotificationDTO):
+class TeamInviteNotificationDTO(NotificationDTO):
     type: Literal[NotificationTypeEnum.TEAM_INVITE]
     team_id: uuid.UUID
     roles: List[TeamRoleEnum]
 
-class ProjectInviteNotificationDTO(BaseNotificationDTO):
+class ProjectInviteNotificationDTO(NotificationDTO):
     type: Literal[NotificationTypeEnum.TEAM_INVITE]
     team_id: uuid.UUID
     team_id: uuid.UUID
