@@ -4,6 +4,7 @@ from application.projects.interfaces import IProjectRepository
 from application.teams.interfaces import ITeamRepository
 from application.users.interfaces import IUserRepository
 from application.desired_projects.interfaces import IDesiredProjectRepository
+from application.notifications.interfaces import INotificationRepository
 
 
 class IUnitOfWork(ABC):
@@ -11,6 +12,7 @@ class IUnitOfWork(ABC):
     teams: ITeamRepository
     projects: IProjectRepository
     desired_projects: IDesiredProjectRepository
+    notifications: INotificationRepository
 
     async def __aenter__(self):
         return self
