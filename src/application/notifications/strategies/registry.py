@@ -1,9 +1,9 @@
 from typing import Dict
 
 from domain.notification.enum import NotificationTypeEnum
-from application.notifications.interfaces import INotificationStrategy
+from application.notifications.interfaces import INotificationStrategy, INotificationStrategyRegistry
 
-class NotificationStrategyRegistry:
+class NotificationStrategyRegistry(INotificationStrategyRegistry):
     def __init__(self):
         self._strategies: Dict[NotificationTypeEnum, INotificationStrategy] = {}
 

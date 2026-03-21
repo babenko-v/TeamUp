@@ -14,7 +14,8 @@ from domain.notification.model import (
     Notification,
     TextNotification,
     TeamInviteNotification,
-    ProjectInviteNotification
+    ProjectInviteNotification,
+    NotificationFactory
 )
 
 from domain.notification.enum import (
@@ -49,33 +50,35 @@ class NotificationRepository(INotificationRepository):
 
         payload = db_obj.payload
 
-        if notif_type == NotificationTypeEnum.TEXT_MESSAGE:
-            return TextNotification(
-                text=payload.get("text", ""),
-                **base_data
-            )
+        return NotificationFactory.reconstitute(notif_type, base_data, payload)
 
-        elif notif_type == NotificationTypeEnum.TEAM_INVITE:
-            return TeamInviteNotification(
-                team_id=uuid.UUID(payload["team_id"]),
-                roles={TeamRoleEnum(r) for r in payload.get("roles", [])},
-                resolution_status=InviteNotificationStatusEnumResolutionEnum(
-                    payload.get("resolution_status", "Pending")),
-                **base_data
-            )
-
-        elif notif_type == NotificationTypeEnum.PROJECT_INVITE:
-            return ProjectInviteNotification(
-                project_id=uuid.UUID(payload["project_id"]),
-                team_id=uuid.UUID(payload["team_id"]),
-                roles={ProjectParticipantRoleEnum(r) for r in payload.get("roles", [])},
-                resolution_status=InviteNotificationStatusEnumResolutionEnum(
-                    payload.get("resolution_status", "Pending")),
-                **base_data
-            )
-
-        else:
-            raise ValueError(f"Unknown notification type in DB: {db_obj.type.name}")
+        # if notif_type == NotificationTypeEnum.TEXT_MESSAGE:
+        #     return TextNotification(
+        #         text=payload.get("text", ""),
+        #         **base_data
+        #     )
+        #
+        # elif notif_type == NotificationTypeEnum.TEAM_INVITE:
+        #     return TeamInviteNotification(
+        #         team_id=uuid.UUID(payload["team_id"]),
+        #         roles={TeamRoleEnum(r) for r in payload.get("roles", [])},
+        #         resolution_status=InviteNotificationStatusEnumResolutionEnum(
+        #             payload.get("resolution_status", "Pending")),
+        #         **base_data
+        #     )
+        #
+        # elif notif_type == NotificationTypeEnum.PROJECT_INVITE:
+        #     return ProjectInviteNotification(
+        #         project_id=uuid.UUID(payload["project_id"]),
+        #         team_id=uuid.UUID(payload["team_id"]),
+        #         roles={ProjectParticipantRoleEnum(r) for r in payload.get("roles", [])},
+        #         resolution_status=InviteNotificationStatusEnumResolutionEnum(
+        #             payload.get("resolution_status", "Pending")),
+        #         **base_data
+        #     )
+        #
+        # else:
+        #     raise ValueError(f"Unknown notification type in DB: {db_obj.type.name}")
 
 
     async def _mapper_db_notification_from_domain(

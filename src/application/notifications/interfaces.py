@@ -5,6 +5,7 @@ from datetime import datetime
 
 from application.shared.interfaces import IGenericRepository
 from domain.notification.model import Notification
+from domain.notification.enum import NotificationTypeEnum
 
 from application.notifications.dto import (
     BaseCreateNotificationDTO,
@@ -34,4 +35,14 @@ class INotificationStrategy(ABC):
 
     @abstractmethod
     def to_response_dto(self, notification: Notification) -> NotificationDTO:
+        pass
+
+class INotificationStrategyRegistry(ABC):
+
+    @abstractmethod
+    def register(self, notif_type: NotificationTypeEnum, strategy: INotificationStrategy) -> None:
+        pass
+
+    @abstractmethod
+    def get_strategy(self, notif_type: NotificationTypeEnum) -> INotificationStrategy:
         pass
