@@ -1,9 +1,16 @@
 import uuid
 from typing import List
 from abc import ABC, abstractmethod
+from datetime import datetime
 
 from application.shared.interfaces import IGenericRepository
 from domain.notification.model import Notification
+
+from application.notifications.dto import (
+    BaseCreateNotificationDTO,
+    BaseUpdateNotificationDTO,
+    NotificationDTO
+)
 
 class INotificationRepository(IGenericRepository[Notification], ABC):
 
@@ -13,4 +20,18 @@ class INotificationRepository(IGenericRepository[Notification], ABC):
 
     @abstractmethod
     async def is_already_exist_invite_notification(self, user_id: uuid.UUID, team_id: uuid.UUID) -> bool:
+        pass
+
+class INotificationStrategy(ABC):
+
+    @abstractmethod
+    def create_notification(self, dto: BaseCreateNotificationDTO, new_id: uuid.UUID, created_at: datetime) -> Notification:
+        pass
+
+    @abstractmethod
+    def update_notification(self, notification: Notification, dto: BaseUpdateNotificationDTO) -> None:
+        pass
+
+    @abstractmethod
+    def to_response_dto(self, notification: Notification) -> NotificationDTO:
         pass
