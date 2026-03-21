@@ -9,6 +9,7 @@ from domain.notification.model import (
 )
 
 from application.uow.interfaces import IUnitOfWork
+from application.notifications.interfaces import INotificationStrategyRegistry
 from application.notifications.dto import (
     # Base Model DTO
     NotificationDTO,
@@ -31,8 +32,9 @@ from application.notifications.dto import (
 
 
 class NotificationService:
-    def __init__(self, uow: IUnitOfWork):
+    def __init__(self, uow: IUnitOfWork, registry: INotificationStrategyRegistry):
         self.uow = uow
+        self.registry = registry
 
         #=====================================
         #          ADDITIONAL METHOD
@@ -81,7 +83,14 @@ class NotificationService:
     async def get_all_notifications(self) -> List[NotificationDTO]:
         async with self.uow:
             notifications = await self.uow.notifications.get()
-            return [self._mapping_to_dto(notification) for notification in notifications]
+            response_notifications = []
+
+            for notification in notifications:
+                strategy = self.registry.get_strategy(notification.type)
+
+                response_notifications.append(strategy.to_response_dto(notification))
+
+            return response_notifications
 
     async def get_by_id(self, notification_id: uuid.UUID) -> NotificationDTO:
         async with self.uow:
@@ -89,7 +98,10 @@ class NotificationService:
 
             if not notification:
                 raise ValueError(f"Notification with Id -: {notification_id} not found")
-            return self._mapping_to_dto(notification)
+
+            strategy = self.registry.get_strategy(notification.type)
+
+            return strategy.to_response_dto(notification)
 
     async def get_notifications_by_user(self, user_id: uuid.UUID,
                                        team_id: Optional[uuid.UUID],
@@ -97,7 +109,14 @@ class NotificationService:
                                        ) -> List[NotificationDTO]:
         async with self.uow:
             notifications = await self.uow.notifications.get_all_by_user(user_id, team_id, only_activate)
-            return [self._mapping_to_dto(notification) for notification in notifications]
+            response_notifications = []
+
+            for notification in notifications:
+                strategy = self.registry.get_strategy(notification.type)
+
+                response_notifications.append(strategy.to_response_dto(notification))
+
+            return response_notifications
 
 
 
