@@ -25,11 +25,13 @@ class ProjectInviteStrategy(INotificationStrategy):
             roles=set(dto.roles)
         )
 
-    def update_notification(self, notification: Notification, dto: UpdateProjectInviteDTO) -> None:
+    def update_notification(self, notification: Notification, dto: UpdateProjectInviteDTO) -> ProjectInviteNotification:
         if not isinstance(notification, ProjectInviteNotification):
             raise ValueError("Type mismatch: expected ProjectInviteNotification")
         update_dict = dto.model_dump(exclude_unset=True)
         notification.update(**update_dict)
+
+        return notification
 
     def to_response_dto(self, notification: ProjectInviteNotification) -> ProjectInviteNotificationDTO:
         return ProjectInviteNotificationDTO(

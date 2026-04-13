@@ -30,7 +30,7 @@ class INotificationStrategy(ABC):
         pass
 
     @abstractmethod
-    def update_notification(self, notification: Notification, dto: BaseUpdateNotificationDTO) -> None:
+    def update_notification(self, notification: Notification, dto: BaseUpdateNotificationDTO) -> Notification:
         pass
 
     @abstractmethod

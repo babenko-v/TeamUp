@@ -23,12 +23,14 @@ class TextNotificationStrategy(INotificationStrategy):
             text=dto.text
         )
 
-    def update_notification(self, notification: Notification, dto: UpdateTextNotificationDTO) -> None:
+    def update_notification(self, notification: Notification, dto: UpdateTextNotificationDTO) -> TextNotification:
         if not isinstance(notification, TextNotification):
             raise ValueError("Type mismatch: expected TextNotification")
 
         update_dict = dto.model_dump(exclude_unset=True)
         notification.update(**update_dict)
+
+        return notification
 
     def to_response_dto(self, notification: TextNotification) -> TextNotificationDTO:
         return TextNotificationDTO(

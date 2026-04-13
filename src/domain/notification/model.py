@@ -26,7 +26,7 @@ class Notification:
         created_at: datetime,
         updated_at: datetime,
         is_read: bool = False,
-        status: NotificationStatusEnum = NotificationStatusEnum.ACTIVE.value,
+        status: NotificationStatusEnum = NotificationStatusEnum.ACTIVE,
     ):
         self.id = id
         self.recipient_id = recipient_id
@@ -34,7 +34,7 @@ class Notification:
         self.created_at = created_at
         self.updated_at = updated_at
         self.is_read = is_read
-        self.status = status,
+        self.status = status
         self._type: NotificationTypeEnum
 
     @property
@@ -49,7 +49,7 @@ class Notification:
 
     def mark_as_read(self):
         if self.is_read:
-            ValueError("Notification is already read.")
+            raise ValueError("Notification is already read.")
         self.is_read = True
 
     def change_recipient(self, new_recipient_id: uuid.UUID):
@@ -248,7 +248,7 @@ class NotificationFactory:
             )
 
         elif type == NotificationTypeEnum.PROJECT_INVITE:
-            return TeamInviteNotification(
+            return ProjectInviteNotification(
                 team_id=specific_data["team_id"],
                 project_id=specific_data.get("project_id"),
                 roles_id=specific_data["roles_id"],

@@ -11,10 +11,8 @@ from pydantic import BaseModel, constr, Field
 
 
         ### BASE MODEL DTO  ###
-class NotificationDTO(BaseModel):
+class BaseNotificationDTO(BaseModel):
     id: uuid.UUID
-    recipient_id: uuid.UUID
-    sender_id: uuid.UUID
     created_at: datetime
     updated_at: datetime
     is_read: bool = False
@@ -23,28 +21,27 @@ class NotificationDTO(BaseModel):
                     NotificationStatusEnum.REVOKED,
                     NotificationStatusEnum.ARCHIVED,
     ]
-    type: NotificationTypeEnum
 
     class Config:
         from_attributes = True
 
-class TextNotificationDTO(NotificationDTO):
+class TextNotificationDTO(BaseNotificationDTO):
     type: Literal[NotificationTypeEnum.TEXT_MESSAGE]
     text: constr(min_length=3, max_length=500)
 
 
-class TeamInviteNotificationDTO(NotificationDTO):
+class TeamInviteNotificationDTO(BaseNotificationDTO):
     type: Literal[NotificationTypeEnum.TEAM_INVITE]
     team_id: uuid.UUID
     roles: List[TeamRoleEnum]
 
-class ProjectInviteNotificationDTO(NotificationDTO):
+class ProjectInviteNotificationDTO(BaseNotificationDTO):
     type: Literal[NotificationTypeEnum.TEAM_INVITE]
     team_id: uuid.UUID
     team_id: uuid.UUID
     roles: List[ProjectParticipantRoleEnum]
 
-BaseNotificationDTO = Annotated[
+NotificationDTO = Annotated[
     Union[TextNotificationDTO, TeamInviteNotificationDTO, ProjectInviteNotificationDTO],
     Field(discriminator="type")
 ]

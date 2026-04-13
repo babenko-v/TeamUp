@@ -1,4 +1,5 @@
 import uuid
+import datetime
 from typing import List, Optional
 
 from domain.notification.model import (
@@ -8,9 +9,12 @@ from domain.notification.model import (
     ProjectInviteNotification,
 )
 
+from domain.user.model import User as DomainUser
+
 from application.uow.interfaces import IUnitOfWork
 from application.notifications.interfaces import INotificationStrategyRegistry
 from application.notifications.dto import (
+
     # Base Model DTO
     NotificationDTO,
     TextNotificationDTO,
@@ -37,48 +41,8 @@ class NotificationService:
         self.registry = registry
 
         #=====================================
-        #          ADDITIONAL METHOD
+        #          MAIN METHOD
         #=====================================
-
-    def _mapping_to_dto(self, notification: Notification) -> NotificationDTO:
-
-        base_data = {
-            "id": notification.id,
-            "recipient_id": notification.recipient_id,
-            "sender_id": notification.sender_id,
-            "created_at": notification.created_at,
-            "updated_at": notification.created_at,
-            "is_read": notification.is_read,
-            "status": notification.status,
-            "type": notification.type
-        }
-
-        match notification:
-            case TextNotification():
-                return TextNotificationDTO(
-                    **base_data,
-                    text=notification.text
-                )
-
-            case TeamInviteNotification():
-                return TeamInviteNotificationDTO(
-                    **base_data,
-                    team_id=notification.team_id,
-                    roles=list(notification.roles),
-                    resolution_status=notification.resolution_status
-                )
-
-            case ProjectInviteNotification():
-                return ProjectInviteNotificationDTO(
-                    **base_data,
-                    project_id=notification.project_id,
-                    team_id=notification.team_id,
-                    roles=list(notification.roles),
-                    resolution_status=notification.resolution_status
-                )
-
-            case _:
-                raise ValueError(f"Unknown domain notification type: {type(notification)}")
 
     async def get_all_notifications(self) -> List[NotificationDTO]:
         async with self.uow:
@@ -92,6 +56,7 @@ class NotificationService:
 
             return response_notifications
 
+
     async def get_by_id(self, notification_id: uuid.UUID) -> NotificationDTO:
         async with self.uow:
             notification = await self.uow.notifications.get_by_id(notification_id)
@@ -102,6 +67,7 @@ class NotificationService:
             strategy = self.registry.get_strategy(notification.type)
 
             return strategy.to_response_dto(notification)
+
 
     async def get_notifications_by_user(self, user_id: uuid.UUID,
                                        team_id: Optional[uuid.UUID],
@@ -119,5 +85,57 @@ class NotificationService:
             return response_notifications
 
 
+    async def create_notification(self, dto: CreateNotificationDTO) -> NotificationDTO:
+        created_at = datetime.utcnow()
+        id = uuid.uuid4()
+
+        strategy = self.registry.get_strategy(dto.type)
+
+        notification = strategy.create_notification(dto, id, created_at)
+
+        async with self.uow:
+            await self.uow.notifications.add(notification)
+
+        dto_notification = strategy.to_response_dto(notification)
+
+        return dto_notification
+
+
+    async def update_notification(self, current_user: DomainUser, dto: UpdateNotificationDTO, id: uuid.UUID) -> NotificationDTO:
+        async with self.uow:
+            notification = await self.uow.notifications.get_by_id(id)
+
+            if not notification:
+                raise ValueError(f"Notification with Id -: {id} not found")
+
+            if notification.sender_id != current_user.id:
+                raise ValueError(f"You can change notification which was created by you")
+
+            strategy = self.registry.get_strategy(notification.type)
+
+            updated_notification = strategy.update_notification(notification, dto)
+
+            dto_notification = strategy.to_response_dto(updated_notification)
+
+        return dto_notification
+
+
+    async def delete_notification(self, current_user: DomainUser, id: uuid.UUID) -> None:
+        async with self.uow:
+            notification = await self.uow.notifications.get_by_id(id)
+
+            if not notification:
+                raise ValueError(f"Notification with Id -: {id} not found")
+
+            if notification.sender_id != current_user.id:
+                raise ValueError(f"You can change notification which was created by you")
+
+
+            await self.uow.notifications.delete(id)
+
+
+            # =====================================
+            #          ADDITIONAL METHOD
+            # =====================================
 
 
