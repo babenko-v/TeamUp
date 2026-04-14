@@ -33,6 +33,7 @@ class ProjectInviteStrategy(INotificationStrategy):
 
         return notification
 
+
     def to_response_dto(self, notification: ProjectInviteNotification) -> ProjectInviteNotificationDTO:
         return ProjectInviteNotificationDTO(
             id=notification.id,

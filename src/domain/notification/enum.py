@@ -7,7 +7,6 @@ class NotificationTypeEnum(Enum):
 
 class NotificationStatusEnum(Enum):
     ARCHIVED = "Archived"
-    ARRIVED = "Arrived"
     REVOKED = "Revoked"
     ACTIVE = "Active"
 

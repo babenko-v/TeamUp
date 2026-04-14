@@ -37,6 +37,7 @@ class INotificationStrategy(ABC):
     def to_response_dto(self, notification: Notification) -> NotificationDTO:
         pass
 
+
 class INotificationStrategyRegistry(ABC):
 
     @abstractmethod

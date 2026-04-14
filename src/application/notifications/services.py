@@ -15,23 +15,11 @@ from application.uow.interfaces import IUnitOfWork
 from application.notifications.interfaces import INotificationStrategyRegistry
 from application.notifications.dto import (
 
-    # Base Model DTO
     NotificationDTO,
-    TextNotificationDTO,
-    TeamInviteNotificationDTO,
-    ProjectInviteNotificationDTO,
-
-    # Creation model DTO
     CreateNotificationDTO,
-    CreateTextNotificationDTO,
-    CreateTeamInviteDTO,
-    CreateProjectInviteDTO,
-
-    # Updating model DTO
     UpdateNotificationDTO,
-    UpdateTextNotificationDTO,
-    UpdateTeamInviteDTO,
-    UpdateProjectInviteDTO
+
+    ResolveInviteDTO
 )
 
 
@@ -62,7 +50,7 @@ class NotificationService:
             notification = await self.uow.notifications.get_by_id(notification_id)
 
             if not notification:
-                raise ValueError(f"Notification with Id -: {notification_id} not found")
+                raise ValueError(f"Notification - {notification_id} not found")
 
             strategy = self.registry.get_strategy(notification.type)
 
@@ -106,7 +94,7 @@ class NotificationService:
             notification = await self.uow.notifications.get_by_id(id)
 
             if not notification:
-                raise ValueError(f"Notification with Id -: {id} not found")
+                raise ValueError(f"Notification - {id} not found")
 
             if notification.sender_id != current_user.id:
                 raise ValueError(f"You can change notification which was created by you")
@@ -120,22 +108,48 @@ class NotificationService:
         return dto_notification
 
 
-    async def delete_notification(self, current_user: DomainUser, id: uuid.UUID) -> None:
+    async def delete_notification(self, notification_id: uuid.UUID) -> None:
         async with self.uow:
-            notification = await self.uow.notifications.get_by_id(id)
+            notification = await self.uow.notifications.get_by_id(notification_id)
 
             if not notification:
-                raise ValueError(f"Notification with Id -: {id} not found")
+                raise ValueError(f"Notification - {notification_id} not found")
 
-            if notification.sender_id != current_user.id:
-                raise ValueError(f"You can change notification which was created by you")
+            await self.uow.notifications.delete(notification_id)
 
-
-            await self.uow.notifications.delete(id)
 
 
             # =====================================
             #          ADDITIONAL METHOD
             # =====================================
 
+    async def mark_as_read(self, notification_ids: list[uuid.UUID]) -> None:
+        async with self.uow:
+            for notification_id in notification_ids:
+                notification = await self.uow.notifications.get_by_id(notification_id)
 
+                if not notification:
+                    raise ValueError(f"Notification - {notification_id} not found")
+
+                notification.mark_as_read()
+
+                await self.uow.notifications.update(notification)
+
+
+    async def resolve_invite(self, current_user: DomainUser, notification_id: uuid.UUID, dto: ResolveInviteDTO):
+        async with self.uow:
+            notification = await self.uow.notifications.get_by_id(notification_id)
+
+            if not notification:
+                raise ValueError(f"Notification - {notification_id} not found")
+
+            if notification.recipient_id != current_user.id:
+                raise ValueError(f"You cannot accept or reject the notification")
+
+            if dto.action == ResolveInviteDTO.ACCEPT:
+                notification.accept()
+
+            else:
+                notification.reject()
+
+            await self.uow.notifications.update(notification)

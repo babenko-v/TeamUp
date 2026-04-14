@@ -3,7 +3,12 @@ from datetime import datetime
 from typing import Optional, List, Set, Literal, Union
 from typing_extensions import Annotated
 
-from domain.notification.enum import NotificationStatusEnum, NotificationTypeEnum
+from domain.notification.enum import (
+    NotificationStatusEnum,
+    NotificationTypeEnum,
+    InviteNotificationStatusEnumResolutionEnum
+)
+
 from domain.team.enum import TeamRoleEnum
 from domain.project.enum import ProjectParticipantRoleEnum
 
@@ -17,7 +22,6 @@ class BaseNotificationDTO(BaseModel):
     updated_at: datetime
     is_read: bool = False
     status: Literal[NotificationStatusEnum.ACTIVE,
-                    NotificationStatusEnum.ARRIVED,
                     NotificationStatusEnum.REVOKED,
                     NotificationStatusEnum.ARCHIVED,
     ]
@@ -82,7 +86,6 @@ CreateNotificationDTO = Annotated[
 class BaseUpdateNotificationDTO(BaseModel):
     recipient_id: Optional[uuid.UUID] = None
     status: Optional[Literal[NotificationStatusEnum.ACTIVE,
-    NotificationStatusEnum.ARRIVED,
     NotificationStatusEnum.REVOKED,
     NotificationStatusEnum.ARCHIVED,
     ]] = None
@@ -108,3 +111,9 @@ UpdateNotificationDTO = Annotated[
     Union[UpdateTextNotificationDTO, UpdateTeamInviteDTO, UpdateProjectInviteDTO],
     Field(discriminator="type")
 ]
+
+
+        ### OTHER DTO  ###
+class ResolveInviteDTO(BaseModel):
+    action: Literal[InviteNotificationStatusEnumResolutionEnum.ACCEPTED,
+                    InviteNotificationStatusEnumResolutionEnum.REJECTED,]
