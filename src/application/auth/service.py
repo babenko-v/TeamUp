@@ -1,11 +1,11 @@
 import uuid
 
-from application.users.dto import UserDTO, UserCreatedDTO
+from application.users.dto import UserDTO
 from application.auth.dto import LoginRequestDTO, ChangePasswordDTO
 
 from application.auth.interfaces import ITokenService, IPasswordHasher
 from application.uow.interfaces import IUnitOfWork
-from application.users.interfaces import IUserService
+from application.auth.adapters import IUserServiceAdapter, AuthRegistrationData
 
 from application.shared.exceptions import NotFoundException
 from application.auth.exceptions import IncorrectLoginData
@@ -13,27 +13,26 @@ from application.auth.exceptions import IncorrectLoginData
 
 class AuthService:
 
-    def __init__(self, token_service: ITokenService, user_service: IUserService,
+    def __init__(self, token_service: ITokenService, user_service_adapter: IUserServiceAdapter,
                  password_hasher: IPasswordHasher, uow: IUnitOfWork):
 
         self.token_service = token_service
         self.password_hasher = password_hasher
-        self.user_service = user_service
+        self.user_service_adapter = user_service_adapter
         self.uow = uow
 
     async def register(self, user_data:  UserDTO):
 
         hashed_password = self.password_hasher.get_password_hash(user_data.password)
 
-
-        new_user = UserCreatedDTO(
+        new_user = AuthRegistrationData(
             hashed_password=hashed_password,
             **user_data.model_dump(exclude_unset=True)
         )
 
-        created_user = await self.user_service.add_user(new_user)
+        created_user_id = await self.user_service_adapter.register_new_user(new_user)
 
-        token_data = {"sub": str(created_user.id)}
+        token_data = {"sub": str(created_user_id)}
         access_token = self.token_service.create_access_token(data=token_data)
         refresh_token = self.token_service.create_refresh_token(data=token_data)
 
