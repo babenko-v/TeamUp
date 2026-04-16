@@ -100,6 +100,19 @@ class UserRepository(IUserRepository):
 
         return self._to_domain(db_user) if db_user else None
 
+    async def get_by_ids(self, user_ids: List[uuid.UUID]) -> dict[uuid.UUID, DomainUser]:
+        if not user_ids:
+            return {}
+
+        query = select(DBUser).where(DBUser.id.in_(user_ids))
+        result = await self.session.execute(query)
+        db_users = result.scalars().all()
+
+        return {
+            db_obj.id: self._to_domain(db_obj)
+            for db_obj in db_users
+        }
+
 
     async def get_user_by_email(self, email: str) -> DomainUser | None:
         stmt_users = (select(DBUser)

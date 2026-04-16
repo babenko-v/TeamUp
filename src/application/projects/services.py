@@ -19,6 +19,7 @@ from domain.user.model import User as DomainUser
 from domain.project.enum import ProjectParticipantRoleEnum, StatusProjectEnum
 
 from application.uow.interfaces import IUnitOfWork
+from application.projects.adapters import ITeamServiceAdapter
 
 from application.shared.exceptions import NotFoundException, AccessDeniedException, ValidationException
 from application.projects.exceptions import TooManyParticipationException, TooManyProjectsException
@@ -26,8 +27,10 @@ from application.projects.exceptions import TooManyParticipationException, TooMa
 
 
 class ProjectService:
-    def __init__(self, uow: IUnitOfWork):
+    def __init__(self, uow: IUnitOfWork, team_service_adapter: ITeamServiceAdapter):
         self.uow = uow
+        self.team_acl = team_service_adapter
+
         self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM = 5
         self.MAX_AMOUNT_OF_PROJECT_PER_TEAM = 10
 
@@ -72,11 +75,9 @@ class ProjectService:
     async def create_project(self, current_user: DomainUser, project_data: ProjectCreateDTO) -> ProjectDTO:
         async with self.uow:
 
-            team = await self.uow.teams.get_by_id(project_data.team_id)
-            if not team:
-                raise NotFoundException("Team not found")
+            can_create_team = await self.team_acl.possibility_to_create_project(project_data.team_id, current_user.id)
 
-            if not team.is_owner_or_maintainer(current_user.id):
+            if not can_create_team:
                 raise AccessDeniedException("You must be a team member to create a project")
 
             count_of_projects_team = await self.uow.projects.count_project_for_team(project_data.team_id)
@@ -204,21 +205,22 @@ class ProjectService:
                 dto.project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
             )
 
-            team = await self.uow.teams.get_by_id(project.team_id)
-            if not team:
-                raise NotFoundException("Parent team not found")
+            team_context = await self.team_acl.get_participant_team_data(project.team_id)
+
+            participant_ids = [item.user_id for item in dto.participants]
+            users_dict = await self.uow.users.get_by_ids(participant_ids)
 
             for item in dto.participants:
-                user_to_add = await self.uow.users.get_by_id(item.user_id)
+                user_to_add = users_dict.get(item.user_id)
                 if not user_to_add:
                     raise NotFoundException(f"User {item.user_id} not found")
 
-                if not team.is_member(user_to_add.id):
+                if not team_context.is_member(user_to_add.id):
                     raise ValidationException(
-                        f"User {user_to_add.username} is not a member of the team '{team.name}'"
+                        f"User {user_to_add.username} is not a member of the team '{team_context.name}'"
                     )
 
-                if not team.is_the_person_in_charge(item.user_id):
+                if not team_context.is_in_charge(user_to_add.id):
                     count_participation_user = await self.uow.projects.count_project_for_member(item.user_id, project.team_id)
                     if count_participation_user > self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM:
                         raise TooManyParticipationException(f"Team member cannot be a participant of more than {self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM} project.")

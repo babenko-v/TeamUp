@@ -1,3 +1,4 @@
+import uuid
 from abc import ABC, abstractmethod
 
 from application.shared.interfaces import IGenericRepository
@@ -22,4 +23,8 @@ class IUserRepository(IGenericRepository[User], ABC):
 
     @abstractmethod
     async def get_user_by_email(self, email: str) -> User:
+        pass
+
+    @abstractmethod
+    async def get_by_ids(self, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, User]:
         pass
