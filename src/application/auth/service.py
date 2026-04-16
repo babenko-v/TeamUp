@@ -18,7 +18,7 @@ class AuthService:
 
         self.token_service = token_service
         self.password_hasher = password_hasher
-        self.user_service_adapter = user_service_adapter
+        self.user_acl = user_service_adapter
         self.uow = uow
 
     async def register(self, user_data:  UserDTO):
@@ -30,7 +30,7 @@ class AuthService:
             **user_data.model_dump(exclude_unset=True)
         )
 
-        created_user_id = await self.user_service_adapter.register_new_user(new_user)
+        created_user_id = await self.user_acl.register_new_user(new_user)
 
         token_data = {"sub": str(created_user_id)}
         access_token = self.token_service.create_access_token(data=token_data)
