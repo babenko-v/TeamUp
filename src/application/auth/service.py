@@ -13,12 +13,12 @@ from application.auth.exceptions import IncorrectLoginData
 
 class AuthService:
 
-    def __init__(self, token_service: ITokenService, user_service_adapter: IUserServiceAdapter,
+    def __init__(self, token_service: ITokenService, user_acl: IUserServiceAdapter,
                  password_hasher: IPasswordHasher, uow: IUnitOfWork):
 
         self.token_service = token_service
         self.password_hasher = password_hasher
-        self.user_acl = user_service_adapter
+        self.user_acl = user_acl
         self.uow = uow
 
     async def register(self, user_data:  UserDTO):

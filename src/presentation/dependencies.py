@@ -6,6 +6,7 @@ from dishka.integrations.fastapi import setup_dishka, FastapiProvider
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from application.auth.interfaces import ITokenService, IPasswordHasher
+from application.auth.adapters import IUserServiceAdapter
 from application.auth.service import AuthService
 from application.teams.services import TeamService
 from application.uow.interfaces import IUnitOfWork
@@ -13,6 +14,7 @@ from application.projects.services import ProjectService
 from application.users.services import UserService
 from application.users.interfaces import IUserService, IUserRepository
 from application.projects.interfaces import IProjectRepository
+from application.projects.adapters import ITeamServiceAdapter
 from application.teams.interfaces import ITeamRepository
 
 from infrastructure.auth.jwt import JWTService
@@ -47,12 +49,12 @@ class AuthProvider(Provider):
     def get_auth_service(
             self,
             token_service: ITokenService,
-            user_service: IUserService,
+            user_acl: IUserServiceAdapter,
             password_hasher: IPasswordHasher,
             uow: IUnitOfWork,
             ) -> AuthService:
         return AuthService(token_service=token_service, uow=uow,
-                           user_service=user_service, password_hasher=password_hasher)
+                           user_acl=user_acl, password_hasher=password_hasher)
 
 
 class UserProvider(Provider):
@@ -84,8 +86,10 @@ class ProjectProvider(Provider):
         return ProjectRepository
 
     @provide(scope=Scope.REQUEST)
-    def get_project_service(self, uow: IUnitOfWork) -> ProjectService:
-        return ProjectService(uow)
+    def get_project_service(self,
+                            uow: IUnitOfWork,
+                            team_acl: ITeamServiceAdapter) -> ProjectService:
+        return ProjectService(uow, team_acl)
 
 
 class UOWProvider(Provider):

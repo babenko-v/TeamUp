@@ -27,9 +27,9 @@ from application.projects.exceptions import TooManyParticipationException, TooMa
 
 
 class ProjectService:
-    def __init__(self, uow: IUnitOfWork, team_service_adapter: ITeamServiceAdapter):
+    def __init__(self, uow: IUnitOfWork, team_acl: ITeamServiceAdapter):
         self.uow = uow
-        self.team_acl = team_service_adapter
+        self.team_acl = team_acl
 
         self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM = 5
         self.MAX_AMOUNT_OF_PROJECT_PER_TEAM = 10
