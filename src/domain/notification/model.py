@@ -1,12 +1,14 @@
 import uuid
 from datetime import datetime
-from typing import Optional, List, Set
+from typing import Optional, Set
 
 from domain.notification.enum import (
     NotificationTypeEnum,
     NotificationStatusEnum,
     InviteNotificationStatusEnumResolutionEnum
 )
+
+from domain.shared.model import AggregateRoot
 
 from domain.project.enum import ProjectParticipantRoleEnum
 from domain.team.enum import TeamRoleEnum
@@ -17,7 +19,7 @@ from domain.shared.exception import (
     InvalidDataException
 )
 
-class Notification:
+class Notification(AggregateRoot):
     def __init__(
         self,
         id: uuid.UUID,
@@ -28,6 +30,8 @@ class Notification:
         is_read: bool = False,
         status: NotificationStatusEnum = NotificationStatusEnum.ACTIVE,
     ):
+        super().__init__()
+        
         self.id = id
         self.recipient_id = recipient_id
         self.sender_id = sender_id
