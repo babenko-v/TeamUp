@@ -2,6 +2,9 @@ from abc import ABC, abstractmethod
 from typing import TypeVar, Generic, List, Optional
 import uuid
 
+from domain.shared.event import BaseDomainEvent
+
+
 T = TypeVar('T')
 
 class IGenericRepository(Generic[T], ABC):
@@ -24,4 +27,10 @@ class IGenericRepository(Generic[T], ABC):
 
     @abstractmethod
     async def delete(self, id: uuid.UUID) -> None:
+        pass
+
+
+class IEventHandler(ABC):
+    @abstractmethod
+    def handle(self, event: BaseDomainEvent) -> None:
         pass
