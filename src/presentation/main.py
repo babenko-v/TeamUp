@@ -1,6 +1,6 @@
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
+from contextlib import asynccontextmanager
+import asyncio
 
 from presentation.dependencies import init_dependencies
 
@@ -9,12 +9,21 @@ from presentation.projects.router import router as project_router
 
 from presentation.exception_handlers import setup_exception_handlers
 
+from infrastructure.broker.local_broker import QueueMessageBroker
+
+broker = QueueMessageBroker()
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    worker_task = asyncio.create_task(broker.start_worker())
+
     yield
     container = getattr(app.state, "dishka_container", None)
     if container is not None:
         await container.close()
+
+    worker_task.cancel()
+
 app = FastAPI(title="TeamUp endpoint",
               prefix="/api/v1",
               lifespan=lifespan)

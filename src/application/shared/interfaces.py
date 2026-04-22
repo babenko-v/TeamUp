@@ -32,5 +32,5 @@ class IGenericRepository(Generic[T], ABC):
 
 class IEventHandler(ABC):
     @abstractmethod
-    def handle(self, event: BaseDomainEvent) -> None:
+    async def handle(self, event: BaseDomainEvent) -> None:
         pass
