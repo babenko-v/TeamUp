@@ -4,9 +4,13 @@ from typing import List, Optional
 from application.teams.dto import (
     TeamDTO,
     UpdateTeamDTO,
+
     AssignRoleDTO,
+
     BatchAddPMemberTeamDTO,
-    BatchRemoveMemberTeamDTO
+    BatchRemoveMemberTeamDTO,
+
+    InviteUserDTO
 )
 from application.uow.interfaces import IUnitOfWork
 
@@ -123,9 +127,12 @@ class TeamService:
         async with self.uow:
             team = await self._receive_team_and_check_permissions(dto.team_id, current_user)
 
+            members_ids = [members.user_id for members in dto.members]
+            users_dict = await self.uow.users.get_by_ids(members_ids)
+
             for user_dto_to_add in dto.members:
 
-                user_to_add = await self.uow.users.get_by_id(user_dto_to_add.user_id)
+                user_to_add = users_dict.get(user_dto_to_add.user_id)
                 if user_to_add is None:
                     raise NotFoundException('User to add not found')
 

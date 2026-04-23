@@ -38,6 +38,10 @@ class BatchRemoveMemberTeamDTO(BaseModel):
     team_id: uuid.UUID
     user_ids: List[uuid.UUID]
 
+class InviteUserDTO(BaseModel):
+    team_id: uuid.UUID
+    user_info: AddMemberTeamDTO
+
 
 
 class AssignRoleDTO(BaseModel):

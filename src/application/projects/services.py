@@ -93,7 +93,7 @@ class ProjectService:
                 description=project_data.description,
                 logo=project_data.logo,
                 url_project=project_data.url_project,
-                team_id=team.id,
+                team_id=project_data.team_id,
                 manager_id=current_user.id,
                 initial_stack_technologies=project_data.initial_stack_technologies,
                 status=StatusProjectEnum.ACTIVE
