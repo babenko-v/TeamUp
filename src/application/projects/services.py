@@ -19,7 +19,7 @@ from domain.user.model import User as DomainUser
 from domain.project.enum import ProjectParticipantRoleEnum, StatusProjectEnum
 
 from application.uow.interfaces import IUnitOfWork
-from application.projects.adapters import ITeamServiceAdapter
+from application.projects.adapters import IProjectTeamServiceAdapter
 
 from application.shared.exceptions import NotFoundException, AccessDeniedException, ValidationException
 from application.projects.exceptions import TooManyParticipationException, TooManyProjectsException
@@ -27,7 +27,7 @@ from application.projects.exceptions import TooManyParticipationException, TooMa
 
 
 class ProjectService:
-    def __init__(self, uow: IUnitOfWork, team_acl: ITeamServiceAdapter):
+    def __init__(self, uow: IUnitOfWork, team_acl: IProjectTeamServiceAdapter):
         self.uow = uow
         self.team_acl = team_acl
 

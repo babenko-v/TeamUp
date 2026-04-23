@@ -1,10 +1,10 @@
 import uuid
 
 from application.teams.services import TeamService
-from application.projects.adapters import ITeamServiceAdapter, ParticipantValidationContext
+from application.projects.adapters import IProjectTeamServiceAdapter, ParticipantValidationContext
 
 
-class TeamServiceACL(ITeamServiceAdapter):
+class TeamServiceACL(IProjectTeamServiceAdapter):
     def __init__(self, team_service: TeamService):
         self.team_service = team_service
 

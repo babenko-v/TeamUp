@@ -5,7 +5,7 @@ from application.auth.dto import LoginRequestDTO, ChangePasswordDTO
 
 from application.auth.interfaces import ITokenService, IPasswordHasher
 from application.uow.interfaces import IUnitOfWork
-from application.auth.adapters import IUserServiceAdapter, AuthRegistrationData
+from application.auth.adapters import IAuthUserServiceAdapter, AuthRegistrationData
 
 from application.shared.exceptions import NotFoundException
 from application.auth.exceptions import IncorrectLoginData
@@ -13,7 +13,7 @@ from application.auth.exceptions import IncorrectLoginData
 
 class AuthService:
 
-    def __init__(self, token_service: ITokenService, user_acl: IUserServiceAdapter,
+    def __init__(self, token_service: ITokenService, user_acl: IAuthUserServiceAdapter,
                  password_hasher: IPasswordHasher, uow: IUnitOfWork):
 
         self.token_service = token_service

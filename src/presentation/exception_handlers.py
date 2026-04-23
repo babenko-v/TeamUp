@@ -11,7 +11,10 @@ from application.shared.exceptions import (
     ValidationException,
     AlreadyExistsException
 )
-from application.teams.exceptions import TooManyTeamException
+from application.teams.exceptions import (
+    TooManyTeamException,
+    UserIsAlreadyMemberTeamException as AppUserIsAlreadyMemberTeamException
+)
 
 from domain.shared.exception import (
     InvalidDataException,
@@ -20,7 +23,7 @@ from domain.shared.exception import (
 )
 from domain.user.exception import SamePasswordException
 from domain.team.exception import (
-    UserAlreadyMemberTeamException,
+    UserAlreadyMemberTeamException as DomainUserAlreadyMemberTeamException,
     ExceededLimitMembersException,
     InsufficientMemberRolesException
 )
@@ -102,7 +105,8 @@ async def conflict_handler(
                                     ###       State conflict & duplicates       ###
             StatusAlreadyActiveException,
             UserAlreadyParticipantProjectException,
-            UserAlreadyMemberTeamException,
+            DomainUserAlreadyMemberTeamException,
+            AppUserIsAlreadyMemberTeamException,
             TechnologyAlreadyInListException
         ]
 ):
@@ -144,5 +148,6 @@ def setup_exception_handlers(app):
     app.add_exception_handler(ExceededLimitMembersException, conflict_handler)
     app.add_exception_handler(StatusAlreadyActiveException, conflict_handler)
     app.add_exception_handler(UserAlreadyParticipantProjectException, conflict_handler)
-    app.add_exception_handler(UserAlreadyMemberTeamException, conflict_handler)
+    app.add_exception_handler(DomainUserAlreadyMemberTeamException, conflict_handler)
+    app.add_exception_handler(AppUserIsAlreadyMemberTeamException, conflict_handler)
     app.add_exception_handler(TechnologyAlreadyInListException, conflict_handler)

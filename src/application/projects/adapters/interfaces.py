@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 
 from application.projects.adapters import ParticipantValidationContext
 
-class ITeamServiceAdapter(ABC):
+class IProjectTeamServiceAdapter(ABC):
 
     @abstractmethod
     async def possibility_to_create_project(self, team_id: uuid.UUID, user_id: uuid.UUID) -> bool:

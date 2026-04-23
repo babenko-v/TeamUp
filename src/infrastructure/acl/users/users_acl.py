@@ -1,10 +1,10 @@
 from application.users.services import UserService
 
-from application.auth.adapters import IUserServiceAdapter, AuthRegistrationData
+from application.auth.adapters import IAuthUserServiceAdapter, AuthRegistrationData
 from application.users.dto import UserCreatedDTO
 
 
-class UserServiceACL(IUserServiceAdapter):
+class UserServiceACL(IAuthUserServiceAdapter):
     def __init__(self, user_service: UserService):
         self.user_service = user_service
 

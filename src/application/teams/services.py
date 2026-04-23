@@ -18,7 +18,7 @@ from domain.user.model import User as DomainUser
 from domain.team.model import Team as DomainTeam
 
 from application.shared.exceptions import NotFoundException, AccessDeniedException, ValidationException
-from application.teams.exceptions import TooManyTeamException
+from application.teams.exceptions import TooManyTeamException, UserIsAlreadyMemberTeamException
 
 
 class TeamService:
@@ -136,6 +136,9 @@ class TeamService:
                 if user_to_add is None:
                     raise NotFoundException('User to add not found')
 
+                if team.get_member(user_dto_to_add.user_id):
+                    raise UserIsAlreadyMemberTeamException(f"User {user_dto_to_add.user_id} is already a member")
+
                 count_team_membership_user = await self.uow.teams.count_teams_for_member(user_dto_to_add.user_id)
                 if count_team_membership_user >= self.MAX_AMOUNT_OF_TEAMS:
                     raise TooManyTeamException(f"User cannot be a member of more than {self.MAX_AMOUNT_OF_TEAMS} teams.")
@@ -194,4 +197,13 @@ class TeamService:
             team.set_member_roles(user_data.user_id, user_data.role)
 
             await self.uow.teams.update(team)
+
+
+    async def invite_user(self, dto: InviteUserDTO, current_user: DomainUser):
+        async with self.uow:
+            team = await self._receive_team_and_check_permissions(dto.team_id, current_user)
+
+            if team.get_member(dto.user_info.user_id):
+                raise UserIsAlreadyMemberTeamException(f"User {dto.user_info.user_id} is already a member")
+
 
