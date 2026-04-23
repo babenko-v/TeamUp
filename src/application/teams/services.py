@@ -17,13 +17,17 @@ from application.uow.interfaces import IUnitOfWork
 from domain.user.model import User as DomainUser
 from domain.team.model import Team as DomainTeam
 
+from application.teams.adapters import ITeamNotificationServiceAdapter, InviteNotificationDTO
+
 from application.shared.exceptions import NotFoundException, AccessDeniedException, ValidationException
 from application.teams.exceptions import TooManyTeamException, UserIsAlreadyMemberTeamException
 
 
 class TeamService:
-    def __init__(self, uow: IUnitOfWork):
+    def __init__(self, uow: IUnitOfWork, notif_acl: ITeamNotificationServiceAdapter):
         self.uow = uow
+        self.notif_acl = notif_acl
+
         self.MAX_AMOUNT_OF_TEAMS = 3
 
     async def _receive_team_and_check_permissions(self, team_id: uuid.UUID,
@@ -205,5 +209,14 @@ class TeamService:
 
             if team.get_member(dto.user_info.user_id):
                 raise UserIsAlreadyMemberTeamException(f"User {dto.user_info.user_id} is already a member")
+
+        notification_dto = InviteNotificationDTO(
+            recipient_id=dto.user_info.user_id,
+            sender_id=current_user.id,
+            roles=dto.user_info.roles,
+            team_id=dto.team_id
+        )
+
+        await self.notif_acl.create_invite_notification(notification_dto)
 
 
