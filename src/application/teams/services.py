@@ -1,5 +1,5 @@
 import uuid
-from typing import List, Optional
+from typing import List, Optional, Set
 
 from application.teams.dto import (
     TeamDTO,
@@ -19,6 +19,7 @@ from application.broker.interfaces import IMessageBroker
 
 from domain.user.model import User as DomainUser
 from domain.team.model import Team as DomainTeam
+from domain.team.enum import TeamRoleEnum
 
 from application.teams.adapters import ITeamNotificationServiceAdapter, InviteNotificationDTO
 
@@ -224,5 +225,29 @@ class TeamService:
         )
 
         await self.notif_acl.create_invite_notification(notification_dto)
+
+
+            # ==============================================
+            #         SPECIAL METHOD FOR DOMAIN EVENT
+            # ==============================================
+
+    async def add_member_from_event(self, team_id: uuid.UUID, user_id: uuid.UUID, roles: Set[TeamRoleEnum]):
+        async with self.uow:
+            team = await self.uow.teams.get_by_id(team_id)
+
+            if not team:
+                raise NotFoundException(f"Team {team_id} not found")
+
+            user = await self.uow.users.get_by_id(user_id)
+            if not user:
+                raise NotFoundException(f"User {user_id} not found")
+
+            count_team_membership_user = await self.uow.teams.count_teams_for_member(user.id)
+            if count_team_membership_user >= self.MAX_AMOUNT_OF_TEAMS:
+                raise TooManyTeamException(f"User cannot be a member of more than {self.MAX_AMOUNT_OF_TEAMS} teams.")
+
+            team.add_member(user.id, roles)
+
+            await self.uow.teams.update(team)
 
 

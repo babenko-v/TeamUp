@@ -152,13 +152,13 @@ class NotificationService:
             await self.uow.notifications.update(notification)
 
 
-        if dto.action == ResolveInviteDTO.ACCEPT:
-            for event in notification.domain_events:
-                print(f"Sending event in broker to topic - {event.topic}")
 
-                await self.broker.publish(
-                    topic=event.topic,
-                    event=event
-                )
+        for event in notification.domain_events:
+            print(f"Sending event in broker to topic - {event.topic}")
 
-            notification.clear_events()
+            await self.broker.publish(
+                topic=event.topic,
+                event=event
+            )
+
+        notification.clear_events()
