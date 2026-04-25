@@ -5,3 +5,7 @@ class TechnologyEnum(Enum):
     JAVASCRIPT = "JavaScript"
     REACT = "React"
     DOCKER = "Docker"
+
+
+class DomainEventTopics(Enum):
+    TEAM_INVITE_ACCEPTED = "team_invite_accepted"

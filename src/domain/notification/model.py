@@ -10,14 +10,17 @@ from domain.notification.enum import (
 
 from domain.shared.model import AggregateRoot
 
+from domain.shared.enum import DomainEventTopics
+
 from domain.project.enum import ProjectParticipantRoleEnum
 from domain.team.enum import TeamRoleEnum
-
 
 from domain.shared.exception import (
     IncorrectOperationException,
     InvalidDataException
 )
+
+from domain.notification.event import TeamAddMemberEvent
 
 class Notification(AggregateRoot):
     def __init__(
@@ -155,6 +158,16 @@ class TeamInviteNotification(Notification):
             raise IncorrectOperationException("Cannot accept an inactive invite.")
         if self.resolution_status != InviteNotificationStatusEnumResolutionEnum.PENDING:
             raise IncorrectOperationException(f"Invite is already {self.resolution_status.value}.")
+
+        event = TeamAddMemberEvent(
+            event_id = uuid.uuid4(),
+            topic = DomainEventTopics.TEAM_INVITE_ACCEPTED,
+            team_id = self.team_id,
+            user_id =self.recipient_id,
+            roles = {role.value for role in self.roles}
+        )
+
+        self.register_event(event)
 
         self.resolution_status = InviteNotificationStatusEnumResolutionEnum.ACCEPTED
         self.mark_as_read()

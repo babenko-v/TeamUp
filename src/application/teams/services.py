@@ -12,7 +12,10 @@ from application.teams.dto import (
 
     InviteUserDTO
 )
+
 from application.uow.interfaces import IUnitOfWork
+
+from application.broker.interfaces import IMessageBroker
 
 from domain.user.model import User as DomainUser
 from domain.team.model import Team as DomainTeam
@@ -24,9 +27,12 @@ from application.teams.exceptions import TooManyTeamException, UserIsAlreadyMemb
 
 
 class TeamService:
-    def __init__(self, uow: IUnitOfWork, notif_acl: ITeamNotificationServiceAdapter):
+    def __init__(self, uow: IUnitOfWork,
+                 notif_acl: ITeamNotificationServiceAdapter,
+                 broker: IMessageBroker):
         self.uow = uow
         self.notif_acl = notif_acl
+        self.broker = broker
 
         self.MAX_AMOUNT_OF_TEAMS = 3
 

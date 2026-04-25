@@ -2,19 +2,14 @@ import uuid
 import datetime
 from typing import List, Optional
 
-from domain.notification.model import (
-    Notification,
-    TextNotification,
-    TeamInviteNotification,
-    ProjectInviteNotification,
-)
-
 from domain.user.model import User as DomainUser
 
 from application.uow.interfaces import IUnitOfWork
 from application.notifications.interfaces import INotificationStrategyRegistry
-from application.notifications.dto import (
 
+from application.broker.interfaces import IMessageBroker
+
+from application.notifications.dto import (
     NotificationDTO,
     CreateNotificationDTO,
     UpdateNotificationDTO,
@@ -24,9 +19,12 @@ from application.notifications.dto import (
 
 
 class NotificationService:
-    def __init__(self, uow: IUnitOfWork, registry: INotificationStrategyRegistry):
+    def __init__(self, uow: IUnitOfWork,
+                 registry: INotificationStrategyRegistry,
+                 broker: IMessageBroker):
         self.uow = uow
         self.registry = registry
+        self.broker = broker
 
         #=====================================
         #          MAIN METHOD
@@ -135,8 +133,8 @@ class NotificationService:
 
                 await self.uow.notifications.update(notification)
 
-
     async def resolve_invite(self, current_user: DomainUser, notification_id: uuid.UUID, dto: ResolveInviteDTO):
+
         async with self.uow:
             notification = await self.uow.notifications.get_by_id(notification_id)
 
@@ -148,8 +146,19 @@ class NotificationService:
 
             if dto.action == ResolveInviteDTO.ACCEPT:
                 notification.accept()
-
             else:
                 notification.reject()
 
             await self.uow.notifications.update(notification)
+
+
+        if dto.action == ResolveInviteDTO.ACCEPT:
+            for event in notification.domain_events:
+                print(f"Sending event in broker to topic - {event.topic}")
+
+                await self.broker.publish(
+                    topic=event.topic,
+                    event=event
+                )
+
+            notification.clear_events()
