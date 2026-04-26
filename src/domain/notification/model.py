@@ -20,7 +20,7 @@ from domain.shared.exception import (
     InvalidDataException
 )
 
-from domain.notification.event import TeamAddMemberEvent
+from domain.notification.event import TeamAddMemberEvent, ProjectAddParticipantEvent
 
 class Notification(AggregateRoot):
     def __init__(
@@ -163,7 +163,8 @@ class TeamInviteNotification(Notification):
             event_id = uuid.uuid4(),
             topic = DomainEventTopics.TEAM_INVITE_ACCEPTED,
             team_id = self.team_id,
-            user_id =self.recipient_id,
+            user_id = self.recipient_id,
+            sender_id= self.sender_id,
             roles = {role.value for role in self.roles}
         )
 
@@ -227,6 +228,18 @@ class ProjectInviteNotification(Notification):
             raise IncorrectOperationException("Cannot accept an inactive invite.")
         if self.resolution_status != InviteNotificationStatusEnumResolutionEnum.PENDING:
             raise IncorrectOperationException(f"Invite is already {self.resolution_status.value}.")
+
+        event = ProjectAddParticipantEvent(
+            event_id = uuid.uuid4(),
+            topic = DomainEventTopics.PROJECT_INVITE_ACCEPTED,
+            team_id = self.team_id,
+            project_id = self.project_id,
+            user_id = self.recipient_id,
+            sender_id = self.sender_id,
+            roles={role.value for role in self.roles}
+        )
+
+        self.register_event(event)
 
         self.resolution_status = InviteNotificationStatusEnumResolutionEnum.ACCEPTED
         self.mark_as_read()

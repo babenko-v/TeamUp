@@ -44,5 +44,4 @@ class QueueMessageBroker(IMessageBroker):
     async def stop_worker(self) -> None:
         if self._worker_task:
             self._worker_task.cancel()
-            self._worker_task = None
 

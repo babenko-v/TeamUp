@@ -12,4 +12,16 @@ class TeamAddMemberEvent(BaseDomainEvent):
     topic: DomainEventTopics
     team_id: uuid.UUID
     user_id: uuid.UUID
+    sender_id: uuid.UUID
     roles: Set[str]
+
+@dataclass
+class ProjectAddParticipantEvent(BaseDomainEvent):
+    event_id: uuid.UUID
+    topic: DomainEventTopics
+    team_id: uuid.UUID
+    project_id: uuid.UUID
+    user_id: uuid.UUID
+    sender_id: uuid.UUID
+    roles: Set[str]
+

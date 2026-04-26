@@ -9,3 +9,4 @@ class TechnologyEnum(Enum):
 
 class DomainEventTopics(Enum):
     TEAM_INVITE_ACCEPTED = "team_invite_accepted"
+    PROJECT_INVITE_ACCEPTED = "project_invite_accepted"

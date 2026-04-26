@@ -5,3 +5,6 @@ class TooManyParticipationException(BaseHandleException):
 
 class TooManyProjectsException(BaseHandleException):
     pass
+
+class UserIsAlreadyParticipantProjectException(BaseHandleException):
+    pass

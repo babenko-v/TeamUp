@@ -14,7 +14,7 @@ class TeamServiceACL(IProjectTeamServiceAdapter):
         return team.is_owner_or_maintainer(user_id)
 
     async def get_participant_team_data(self, team_id: uuid.UUID) -> ParticipantValidationContext:
-        team = await self.team_service.get_team_by_id(team_id)
+        team = await self.team_service.get_team_by_id(team_id, False)
 
         member_ids = {member.user_id for member in team.members}
         in_charge_ids = {

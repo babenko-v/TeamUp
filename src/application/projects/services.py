@@ -1,5 +1,5 @@
 import uuid
-from typing import List, Optional
+from typing import List, Set, Optional
 
 from application.projects.dto import (
     ProjectCreateDTO,
@@ -14,6 +14,14 @@ from application.projects.dto import (
     RemoveTechnologyDTO,
     AddTechnologyDTO
 )
+
+from application.projects.adapters import (
+    BatchInviteParticipantsNotificationDTO,
+    InvitedMemberToProjectDTO,
+
+    IProjectNotificationServiceAdapter
+)
+
 from domain.project.model import Project as DomainProject
 from domain.user.model import User as DomainUser
 from domain.project.enum import ProjectParticipantRoleEnum, StatusProjectEnum
@@ -21,22 +29,44 @@ from domain.project.enum import ProjectParticipantRoleEnum, StatusProjectEnum
 from application.uow.interfaces import IUnitOfWork
 from application.projects.adapters import IProjectTeamServiceAdapter
 
-from application.shared.exceptions import NotFoundException, AccessDeniedException, ValidationException
-from application.projects.exceptions import TooManyParticipationException, TooManyProjectsException
+from application.shared.exceptions import (
+    NotFoundException,
+    AccessDeniedException,
+    ValidationException
+)
+
+from application.projects.exceptions import (
+    TooManyParticipationException,
+    TooManyProjectsException,
+    UserIsAlreadyParticipantProjectException,
+)
 
 
 
 class ProjectService:
-    def __init__(self, uow: IUnitOfWork, team_acl: IProjectTeamServiceAdapter):
+    def __init__(self, uow: IUnitOfWork,
+                 team_acl: IProjectTeamServiceAdapter,
+                 notif_acl: IProjectNotificationServiceAdapter
+                 ):
+
         self.uow = uow
         self.team_acl = team_acl
+        self.notif_acl = notif_acl
 
         self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM = 5
         self.MAX_AMOUNT_OF_PROJECT_PER_TEAM = 10
 
+            # ==============================================
+            #               SUPPORT METHODS
+            # ==============================================
+
     async def _get_project_and_check_permissions(
             self, project_id: uuid.UUID, user_id: uuid.UUID, required_role: List[ProjectParticipantRoleEnum] | ProjectParticipantRoleEnum = None
     ) -> DomainProject:
+
+        added_by_user = await self.uow.users.get_by_id(user_id)
+        if not added_by_user:
+            raise NotFoundException(f"User {user_id} not found")
 
         project = await self.uow.projects.get_by_id(project_id)
         if not project:
@@ -51,6 +81,9 @@ class ProjectService:
 
         return project
 
+            # ==============================================
+            #                DEFAULT METHODS
+            # ==============================================
 
     async def get_all_projects(self) -> List[ProjectDTO]:
         async with self.uow:
@@ -134,7 +167,6 @@ class ProjectService:
             await self.uow.projects.delete(project_id)
 
 
-                            #### TECHNOLOGY METHOD ####
 
     async def add_technology(self, dto: AddTechnologyDTO, current_user: DomainUser):
         async with self.uow:
@@ -251,5 +283,93 @@ class ProjectService:
                     )
 
                 project.remove_participant(user_id_to_remove)
+
+            await self.uow.projects.update(project)
+
+
+            # ==============================================
+            #         SPECIAL METHOD FOR DOMAIN EVENT
+            # ==============================================
+
+    async def invite_participants_batch(self, dto: BatchAddParticipantsDTO, current_user: DomainUser):
+        async with self.uow:
+            project = await self._get_project_and_check_permissions(
+                dto.project_id, current_user.id, required_role=ProjectParticipantRoleEnum.MANAGER
+            )
+
+            team_context = await self.team_acl.get_participant_team_data(project.team_id)
+
+            participant_ids = [item.user_id for item in dto.participants]
+            users_dict = await self.uow.users.get_by_ids(participant_ids)
+
+        for item in dto.participants:
+            user_to_add = users_dict.get(item.user_id)
+            if not user_to_add:
+                raise NotFoundException(f"User {item.user_id} not found")
+
+            if not team_context.is_member(user_to_add.id):
+                raise ValidationException(
+                    f"User {user_to_add.username} is not a member of the team '{team_context.name}'"
+                )
+
+            if project.get_participant(user_to_add.id):
+                raise UserIsAlreadyParticipantProjectException(f"User {user_to_add.id} is already a participant of this project.")
+
+        invited_users_dto = [InvitedMemberToProjectDTO(
+            recipient_id=user_info.user_id,
+            sender_id=current_user.id,
+            roles=user_info.roles,
+        ) for user_info in dto.participants]
+
+        batch_invite_users_dto = BatchInviteParticipantsNotificationDTO(
+            team_id=project.team_id,
+            project_id=project.id,
+            invited_users_dto=invited_users_dto,
+        )
+
+        await self.notif_acl.batch_create_invite_project_notification(batch_invite_users_dto)
+
+
+                # ==============================================
+                #         SPECIAL METHOD FOR DOMAIN EVENT
+                # ==============================================
+
+    async def add_member_to_project_from_event(self,
+                                               team_id: uuid.UUID,
+                                               project_id: uuid.UUID,
+                                               user_id: uuid.UUID,
+                                               added_by_user_id: uuid.UUID,
+                                               roles: Set[ProjectParticipantRoleEnum]):
+        async with self.uow:
+            project = await self._get_project_and_check_permissions(
+                project_id, added_by_user_id, required_role=ProjectParticipantRoleEnum.MANAGER
+            )
+
+            team_context = await self.team_acl.get_participant_team_data(team_id)
+
+            if not team_context.is_member(user_id):
+                raise ValidationException(
+                    f"User {user_id} is not a member of the team '{team_context.name}'"
+                )
+
+            if not team_context.is_in_charge(user_id):
+                count_participation_user = await self.uow.projects.count_project_for_member(user_id,
+                                                                                            project.team_id)
+                if count_participation_user > self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM:
+                    raise TooManyParticipationException(
+                        f"Team member cannot be a participant of more than {self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM} project.")
+
+            user = await self.uow.users.get_by_id(user_id)
+            if not user:
+                raise NotFoundException(f"User {user_id} not found")
+
+            if project.get_participant(user_id):
+                raise UserIsAlreadyParticipantProjectException(
+                    f"User {user_id} is already a participant of this project.")
+
+            if not project.is_active:
+                raise ValidationException("Project has not been active.")
+
+            project.add_participant(user_id, roles)
 
             await self.uow.projects.update(project)

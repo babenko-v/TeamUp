@@ -99,6 +99,10 @@ class Project:
     def participants(self) -> List[ProjectParticipant]:
         return list(self._participants.values())
 
+    @property
+    def is_active(self):
+        return self.status == StatusProjectEnum.ACTIVE
+
 
     def update(
         self,

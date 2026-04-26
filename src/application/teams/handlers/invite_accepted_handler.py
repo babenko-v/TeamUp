@@ -1,8 +1,8 @@
 from domain.notification.event import TeamAddMemberEvent
+from domain.team.enum import TeamRoleEnum
 
 from application.teams.services import TeamService
 from application.shared.interfaces import IEventHandler
-from domain.team.enum import TeamRoleEnum
 
 class TeamInviteAcceptedHandler(IEventHandler):
     def __init__(self, team_service: TeamService):

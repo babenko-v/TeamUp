@@ -37,6 +37,11 @@ class TeamService:
 
         self.MAX_AMOUNT_OF_TEAMS = 3
 
+
+        # ==============================================
+        #               SUPPORTING METHOD
+        # ==============================================
+
     async def _receive_team_and_check_permissions(self, team_id: uuid.UUID,
                                                   current_user: DomainUser) -> DomainTeam:
         team = await self.uow.teams.get_by_id(team_id)
@@ -49,17 +54,22 @@ class TeamService:
         return team
 
 
+            # ==============================================
+            #                  DEFAULT METHODS
+            # ==============================================
+
     async def get_all_teams(self) -> List[TeamDTO]:
         async with self.uow:
             teams = await self.uow.teams.get()
             return [TeamDTO.from_domain(team) for team in teams]
 
-    async def get_team_by_id(self, team_id: uuid.UUID) -> Optional[TeamDTO]:
+    async def get_team_by_id(self, team_id: uuid.UUID, dto_output: bool = True) -> Optional[TeamDTO]:
         async with self.uow:
             team = await self.uow.teams.get_by_id(team_id)
             if not team:
                 raise NotFoundException("Team not found")
-            return TeamDTO.from_domain(team)
+
+            return TeamDTO.from_domain(team) if dto_output else team
 
     async def get_team_by_name(self, name: str) -> Optional[TeamDTO]:
         async with self.uow:
@@ -131,6 +141,10 @@ class TeamService:
 
             await self.uow.teams.delete(team_id)
 
+
+            # ==============================================
+            #               SPECIAL METHODS
+            # ==============================================
 
     async def add_members_batch(self, dto: BatchAddPMemberTeamDTO,
                          current_user: DomainUser):
@@ -224,7 +238,7 @@ class TeamService:
             team_id=dto.team_id
         )
 
-        await self.notif_acl.create_invite_notification(notification_dto)
+        await self.notif_acl.create_invite_team_notification(notification_dto)
 
 
             # ==============================================

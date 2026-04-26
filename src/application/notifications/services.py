@@ -154,10 +154,10 @@ class NotificationService:
 
 
         for event in notification.domain_events:
-            print(f"Sending event in broker to topic - {event.topic}")
+            print(f"Sending event in broker to topic - {event.topic.value}")
 
             await self.broker.publish(
-                topic=event.topic,
+                topic=event.topic.value,
                 event=event
             )
 
