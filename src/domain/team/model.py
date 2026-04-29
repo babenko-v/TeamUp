@@ -4,6 +4,8 @@ from typing import Set, Dict, List
 
 from domain.team.enum import TeamRoleEnum
 
+from domain.shared.model import AggregateRoot
+
 from domain.shared.exception import (
     InvalidDataException,
     IncorrectOperationException,
@@ -15,6 +17,13 @@ from domain.team.exception import (
     InsufficientMemberRolesException
 )
 
+from domain.notification.event import (
+    TeamRoleAssignMemberEvent,
+    TeamRoleRemoveMemberEvent,
+    TeamRoleSetMemberEvent
+)
+from domain.shared.enum import DomainEventTopics
+
 
 @dataclasses.dataclass(frozen=True)
 class TeamMember:
@@ -22,9 +31,11 @@ class TeamMember:
     roles: Set[TeamRoleEnum]
 
 
-class Team:
+class Team(AggregateRoot):
     def __init__(self, id: uuid.UUID, name: str, owner_id: uuid.UUID,
                  logo: str = None, description: str = None, ):
+        super().__init__()
+
         self.id = id
         self.name = name
         self.description = description
@@ -132,6 +143,16 @@ class Team:
         member.roles.add(role_to_add)
         print(f"Role '{role_to_add.value}' assigned to user {user_id}.")
 
+        event = TeamRoleAssignMemberEvent(
+            event_id=uuid.uuid4(),
+            topic=DomainEventTopics.TEAM_MEMBER_ASSIGN_ROLE,
+            team_name=self.name,
+            user_id=user_id,
+            assigned_role=role_to_add.value
+        )
+
+        self.register_event(event)
+
 
     def revoke_role_from_member(self, user_id: uuid.UUID, role_to_remove: TeamRoleEnum):
         member = self.get_member(user_id)
@@ -150,6 +171,16 @@ class Team:
         member.roles.remove(role_to_remove)
         print(f"Role '{role_to_remove.value}' revoked from user {user_id}.")
 
+        event = TeamRoleRemoveMemberEvent(
+            event_id=uuid.uuid4(),
+            topic=DomainEventTopics.TEAM_MEMBER_REMOVE_ROLE,
+            team_name=self.name,
+            user_id=user_id,
+            removed_role=role_to_remove.value
+        )
+
+        self.register_event(event)
+
 
     def set_member_roles(self, user_id: uuid.UUID, new_roles: Set[TeamRoleEnum]):
 
@@ -165,3 +196,13 @@ class Team:
         member.roles.clear()
         member.roles.update(new_roles)
         print(f"Roles for user {user_id} set to: {[r.value for r in new_roles]}")
+
+        event = TeamRoleSetMemberEvent(
+            event_id=uuid.uuid4(),
+            topic=DomainEventTopics.TEAM_MEMBER_SET_ROLE,
+            team_name=self.name,
+            user_id=user_id,
+            new_roles=[r.value for r in new_roles]
+        )
+
+        self.register_event(event)

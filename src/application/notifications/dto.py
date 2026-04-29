@@ -55,7 +55,7 @@ NotificationDTO = Annotated[
         ### CREATE MODEL DTO  ###
 class BaseCreateNotificationDTO(BaseModel):
     recipient_id: uuid.UUID
-    sender_id: uuid.UUID
+    sender_id: Optional[uuid.UUID] = None
     type: NotificationTypeEnum
     is_read: Optional[bool] = False
 

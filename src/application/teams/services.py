@@ -6,6 +6,8 @@ from application.teams.dto import (
     UpdateTeamDTO,
 
     AssignRoleDTO,
+    RevokeRoleDTO,
+    SetRolesDTO,
 
     BatchAddPMemberTeamDTO,
     BatchRemoveMemberTeamDTO,
@@ -204,7 +206,7 @@ class TeamService:
             await self.uow.teams.update(team)
 
 
-    async def revoke_role_from_team_member(self, team_id: uuid.UUID, user_data: AssignRoleDTO, current_user: DomainUser):
+    async def revoke_role_from_team_member(self, team_id: uuid.UUID, user_data: RevokeRoleDTO, current_user: DomainUser):
         async with self.uow:
 
             team = await self._receive_team_and_check_permissions(team_id, current_user)
@@ -214,7 +216,7 @@ class TeamService:
             await self.uow.teams.update(team)
 
 
-    async def set_roles_to_team_member(self, team_id: uuid.UUID, user_data: AssignRoleDTO, current_user: DomainUser):
+    async def set_roles_to_team_member(self, team_id: uuid.UUID, user_data: SetRolesDTO, current_user: DomainUser):
         async with self.uow:
 
             team = await self._receive_team_and_check_permissions(team_id, current_user)
