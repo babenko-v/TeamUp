@@ -41,17 +41,22 @@ from application.projects.exceptions import (
     UserIsAlreadyParticipantProjectException,
 )
 
+from application.broker.interfaces import IMessageBroker
+
 
 
 class ProjectService:
-    def __init__(self, uow: IUnitOfWork,
+    def __init__(self,
+                 uow: IUnitOfWork,
                  team_acl: IProjectTeamServiceAdapter,
-                 notif_acl: IProjectNotificationServiceAdapter
+                 notif_acl: IProjectNotificationServiceAdapter,
+                 broker: IMessageBroker
                  ):
 
         self.uow = uow
         self.team_acl = team_acl
         self.notif_acl = notif_acl
+        self.broker = broker
 
         self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM = 5
         self.MAX_AMOUNT_OF_PROJECT_PER_TEAM = 10
@@ -80,6 +85,17 @@ class ProjectService:
             raise AccessDeniedException(f"User requires {required_role} to perform this action")
 
         return project
+
+    async def _publish_domain_events(self, project: DomainProject):
+        for event in project.domain_events:
+            print(f"Sending event in broker to topic - {event.topic.value}")
+
+            await self.broker.publish(
+                topic=event.topic.value,
+                event=event
+            )
+
+        project.clear_events()
 
             # ==============================================
             #                DEFAULT METHODS
@@ -208,6 +224,8 @@ class ProjectService:
             project.assign_role_to_participant(dto.user_id, dto.role_to_assign)
             await self.uow.projects.update(project)
 
+        await self.uow.projects.update(project)
+
     async def revoke_role_from_participant(self, project_id: uuid.UUID, dto: RevokeProjectRoleDTO,
                                            current_user: DomainUser):
         async with self.uow:
@@ -218,6 +236,8 @@ class ProjectService:
             project.revoke_role_from_participant(dto.user_id, dto.role_to_revoke)
             await self.uow.projects.update(project)
 
+        await self.uow.projects.update(project)
+
     async def set_participant_roles(self, project_id: uuid.UUID, dto: SetProjectRolesDTO, current_user: DomainUser):
         async with self.uow:
             project = await self._get_project_and_check_permissions(
@@ -225,6 +245,8 @@ class ProjectService:
             )
 
             project.set_participant_roles(dto.user_id, dto.roles)
+            await self.uow.projects.update(project)
+
             await self.uow.projects.update(project)
 
 

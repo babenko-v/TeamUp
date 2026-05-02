@@ -247,7 +247,7 @@ class Project(AggregateRoot):
 
         event = ProjectRoleSetParticipantEvent(
             event_id=uuid.uuid4(),
-            topic=DomainEventTopics.PROJECT_PARTICIPANT_SET_ROLE,
+            topic=DomainEventTopics.PROJECT_PARTICIPANT_SET_ROLES,
             project_name=self.name,
             user_id=user_id,
             new_roles=[role.value for role in new_roles]

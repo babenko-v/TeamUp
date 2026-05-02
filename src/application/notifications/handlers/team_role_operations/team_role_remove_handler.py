@@ -13,7 +13,7 @@ class NotificationTeamRoleRemovedHandler(IEventHandler):
     async def handle(self, event: TeamRoleRemoveMemberEvent):
         removed_role = TeamRoleEnum(event.removed_role)
 
-        text = f"Unfortunately, your role {removed_role.value} has been removed from the team - {event.user_id}."
+        text = f"Unfortunately, your role {removed_role.value} has been removed from the team - {event.team_name}."
 
         dto = CreateTextNotificationDTO(
             type=NotificationTypeEnum.TEXT_MESSAGE.value,

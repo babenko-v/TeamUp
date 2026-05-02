@@ -199,7 +199,7 @@ class Team(AggregateRoot):
 
         event = TeamRoleSetMemberEvent(
             event_id=uuid.uuid4(),
-            topic=DomainEventTopics.TEAM_MEMBER_SET_ROLE,
+            topic=DomainEventTopics.TEAM_MEMBER_SET_ROLES,
             team_name=self.name,
             user_id=user_id,
             new_roles=[r.value for r in new_roles]
