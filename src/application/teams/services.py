@@ -56,6 +56,19 @@ class TeamService:
         return team
 
 
+    async def _publish_domain_events(self, team: DomainTeam):
+        for event in team.domain_events:
+            print(f"Sending event in broker to topic - {event.topic.value}")
+
+            await self.broker.publish(
+                topic=event.topic.value,
+                event=event
+            )
+
+        team.clear_events()
+
+
+
             # ==============================================
             #                  DEFAULT METHODS
             # ==============================================
@@ -205,6 +218,8 @@ class TeamService:
 
             await self.uow.teams.update(team)
 
+        await self._publish_domain_events(team)
+
 
     async def revoke_role_from_team_member(self, team_id: uuid.UUID, user_data: RevokeRoleDTO, current_user: DomainUser):
         async with self.uow:
@@ -215,6 +230,8 @@ class TeamService:
 
             await self.uow.teams.update(team)
 
+        await self._publish_domain_events(team)
+
 
     async def set_roles_to_team_member(self, team_id: uuid.UUID, user_data: SetRolesDTO, current_user: DomainUser):
         async with self.uow:
@@ -224,6 +241,8 @@ class TeamService:
             team.set_member_roles(user_data.user_id, user_data.role)
 
             await self.uow.teams.update(team)
+
+        await self._publish_domain_events(team)
 
 
     async def invite_user(self, dto: InviteUserDTO, current_user: DomainUser):
