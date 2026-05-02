@@ -1,5 +1,5 @@
 from domain.notification.enum import NotificationTypeEnum
-from domain.notification.event import TeamRoleRemoveMemberEvent
+from domain.team.event import TeamRoleRemoveMemberEvent
 from domain.team.enum import TeamRoleEnum
 
 from application.notifications.services import NotificationService

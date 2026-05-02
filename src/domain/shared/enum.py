@@ -14,3 +14,7 @@ class DomainEventTopics(Enum):
     TEAM_MEMBER_ASSIGN_ROLE = "team_member_assign_role"
     TEAM_MEMBER_REMOVE_ROLE = "team_member_remove_role"
     TEAM_MEMBER_SET_ROLE = "team_member_set_role"
+
+    PROJECT_PARTICIPANT_ASSIGN_ROLE = "project_participant_assign_role"
+    PROJECT_PARTICIPANT_REMOVE_ROLE = "project_participant_remove_role"
+    PROJECT_PARTICIPANT_SET_ROLE = "project_participant_set_role"

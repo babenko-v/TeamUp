@@ -17,7 +17,7 @@ from domain.team.exception import (
     InsufficientMemberRolesException
 )
 
-from domain.notification.event import (
+from domain.team.event import (
     TeamRoleAssignMemberEvent,
     TeamRoleRemoveMemberEvent,
     TeamRoleSetMemberEvent

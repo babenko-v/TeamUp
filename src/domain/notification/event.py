@@ -24,30 +24,3 @@ class ProjectAddParticipantEvent(BaseDomainEvent):
     user_id: uuid.UUID
     sender_id: uuid.UUID
     roles: Set[str]
-
-
-@dataclass
-class TeamRoleAssignMemberEvent(BaseDomainEvent):
-    event_id: uuid.UUID
-    topic: DomainEventTopics
-    team_name: str
-    user_id: uuid.UUID
-    assigned_role: str
-
-
-@dataclass
-class TeamRoleRemoveMemberEvent(BaseDomainEvent):
-    event_id: uuid.UUID
-    topic: DomainEventTopics
-    team_name: str
-    user_id: uuid.UUID
-    removed_role: str
-
-
-@dataclass
-class TeamRoleSetMemberEvent(BaseDomainEvent):
-    event_id: uuid.UUID
-    topic: DomainEventTopics
-    team_name: str
-    user_id: uuid.UUID
-    new_roles: List[str]

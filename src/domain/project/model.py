@@ -19,6 +19,15 @@ from domain.project.exception import (
     StatusAlreadyActiveException
 )
 
+from domain.shared.model import AggregateRoot
+
+from domain.project.event import (
+    ProjectRoleAssignParticipantEvent,
+    ProjectRoleRemoveParticipantEvent,
+    ProjectRoleSetParticipantEvent
+)
+from domain.shared.enum import DomainEventTopics
+
 
 
 @dataclasses.dataclass(frozen=True)
@@ -27,7 +36,7 @@ class ProjectParticipant:
     roles: Set[ProjectParticipantRoleEnum]
 
 
-class Project:
+class Project(AggregateRoot):
     def __init__(
         self,
         id: uuid.UUID,
@@ -40,6 +49,8 @@ class Project:
         description: str,
         initial_stack_technologies: Set[TechnologyEnum]
     ):
+        super().__init__()
+
         self.id = id
         self.name = name
         self.status = status
@@ -183,6 +194,16 @@ class Project:
         participant.roles.add(role_to_add)
         print(f"Role '{role_to_add.value}' assigned to user {user_id}.")
 
+        event = ProjectRoleAssignParticipantEvent(
+            event_id=uuid.uuid4(),
+            topic=DomainEventTopics.PROJECT_PARTICIPANT_ASSIGN_ROLE,
+            project_name=self.name,
+            user_id=user_id,
+            assigned_role=role_to_add.value
+        )
+
+        self.register_event(event)
+
     def revoke_role_from_participant(self, user_id: uuid.UUID, role_to_remove: ProjectParticipantRoleEnum):
         participant = self.get_participant(user_id)
         if not participant:
@@ -196,6 +217,16 @@ class Project:
 
         participant.roles.remove(role_to_remove)
         print(f"Role '{role_to_remove.value}' revoked from user {user_id}.")
+
+        event = ProjectRoleRemoveParticipantEvent(
+            event_id=uuid.uuid4(),
+            topic=DomainEventTopics.PROJECT_PARTICIPANT_REMOVE_ROLE,
+            project_name=self.name,
+            user_id=user_id,
+            removed_role=role_to_remove.value
+        )
+
+        self.register_event(event)
 
     def set_participant_roles(self, user_id: uuid.UUID, new_roles: Set[ProjectParticipantRoleEnum]):
 
@@ -213,6 +244,16 @@ class Project:
         participant.roles.clear()
         participant.roles.update(new_roles)
         print(f"Roles for user {user_id} set to: {[r.value for r in new_roles]}")
+
+        event = ProjectRoleSetParticipantEvent(
+            event_id=uuid.uuid4(),
+            topic=DomainEventTopics.PROJECT_PARTICIPANT_SET_ROLE,
+            project_name=self.name,
+            user_id=user_id,
+            new_roles=[role.value for role in new_roles]
+        )
+
+        self.register_event(event)
 
     def change_status(self, new_status: StatusProjectEnum):
         if self.status == new_status:
