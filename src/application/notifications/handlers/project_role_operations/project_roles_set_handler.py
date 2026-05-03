@@ -6,7 +6,7 @@ from application.notifications.services import NotificationService
 from application.shared.interfaces import IEventHandler
 from application.notifications.dto import CreateTextNotificationDTO
 
-class NotificationProjectRoleSetHandler(IEventHandler):
+class NotificationProjectRolesSetHandler(IEventHandler):
     def __init__(self, notif_service: NotificationService):
         self.notif_service = notif_service
 

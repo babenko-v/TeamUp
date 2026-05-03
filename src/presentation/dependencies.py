@@ -5,8 +5,28 @@ from dishka import Provider, Scope, provide, make_async_container, AnyOf
 from dishka.integrations.fastapi import setup_dishka, FastapiProvider
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from application.notifications.services import NotificationService
 from domain.notification.enum import NotificationTypeEnum
+
+from application.notifications.interfaces import INotificationStrategyRegistry
+from application.notifications.strategies.implementation import (
+    TextNotificationStrategy,
+    TeamInviteStrategy,
+    ProjectInviteStrategy
+)
+from application.notifications.strategies.registry import NotificationStrategyRegistry
+
+from application.teams.handlers import TeamInviteAcceptedHandler
+from application.projects.handlers import ProjectInviteAcceptedHandler
+from application.notifications.handlers.team_role_operations import (
+    NotificationTeamRoleAssignedHandler,
+    NotificationTeamRoleRemovedHandler,
+    NotificationTeamRolesSetHandler
+)
+from application.notifications.handlers.project_role_operations import (
+    NotificationProjectRoleAssignedHandler,
+    NotificationProjectRoleRemovedHandler,
+    NotificationProjectRolesSetHandler
+)
 
 from application.auth.interfaces import ITokenService, IPasswordHasher
 from application.auth.adapters import IAuthUserServiceAdapter
@@ -22,17 +42,9 @@ from application.teams.interfaces import ITeamRepository
 from application.desired_projects.interfaces import IDesiredProjectRepository
 from application.notifications.interfaces import INotificationRepository
 from application.broker.interfaces import IMessageBroker
-
-from application.notifications.interfaces import INotificationStrategy, INotificationStrategyRegistry
-from application.notifications.strategies.implementation import (
-    TextNotificationStrategy,
-    TeamInviteStrategy,
-    ProjectInviteStrategy
-)
-from application.notifications.strategies.registry import NotificationStrategyRegistry
-
 from application.teams.adapters import ITeamNotificationServiceAdapter
 from application.projects.adapters import IProjectNotificationServiceAdapter
+from application.notifications.services import NotificationService
 
 
 from infrastructure.auth.jwt import JWTService
@@ -61,6 +73,47 @@ class MessageBrokerProvider(Provider):
     @provide(scope=Scope.APP)
     def get_message_broker(self) -> IMessageBroker:
         return QueueMessageBroker()
+
+class HandlersProvider(Provider):
+
+    @provide(scope=Scope.REQUEST)
+    def get_team_invite_handler(self, team_service: TeamService) -> TeamInviteAcceptedHandler:
+        return TeamInviteAcceptedHandler(team_service)
+
+    @provide(scope=Scope.REQUEST)
+    def get_project_invite_handler(self, project_service: ProjectService) -> ProjectInviteAcceptedHandler:
+        return ProjectInviteAcceptedHandler(project_service)
+
+    @provide(scope=Scope.REQUEST)
+    def get_notif_team_assign_role_handler(self, notif_service: NotificationService) \
+            -> NotificationTeamRoleAssignedHandler:
+        return NotificationTeamRoleAssignedHandler(notif_service)
+
+    @provide(scope=Scope.REQUEST)
+    def get_notif_team_remove_role_handler(self, notif_service: NotificationService) \
+            -> NotificationTeamRoleRemovedHandler:
+        return NotificationTeamRoleRemovedHandler(notif_service)
+
+    @provide(scope=Scope.REQUEST)
+    def get_notif_team_set_roles_handler(self, notif_service: NotificationService) \
+            -> NotificationTeamRolesSetHandler:
+        return NotificationTeamRolesSetHandler(notif_service)
+
+    @provide(scope=Scope.REQUEST)
+    def get_notif_project_assign_role_handler(self, notif_service: NotificationService) \
+            -> NotificationProjectRoleAssignedHandler:
+        return NotificationProjectRoleAssignedHandler(notif_service)
+
+    @provide(scope=Scope.REQUEST)
+    def get_notif_project_remove_role_handler(self, notif_service: NotificationService) \
+            -> NotificationProjectRoleRemovedHandler:
+        return NotificationProjectRoleRemovedHandler(notif_service)
+
+    @provide(scope=Scope.REQUEST)
+    def get_notif_project_set_roles_handler(self, notif_service: NotificationService) \
+            -> NotificationProjectRolesSetHandler:
+        return NotificationProjectRolesSetHandler(notif_service)
+
 
 class AuthProvider(Provider):
 
@@ -199,7 +252,10 @@ container = make_async_container(
     UserProvider(),
     TeamProvider(),
     ProjectProvider(),
-    AuthUserProvider()
+    AuthUserProvider(),
+    NotificationProvider(),
+    MessageBrokerProvider(),
+    HandlersProvider()
 )
 
 
