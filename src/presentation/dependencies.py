@@ -1,9 +1,12 @@
 from typing import Type
 
 from fastapi import Depends
-from dishka import Provider, Scope, provide, make_async_container
+from dishka import Provider, Scope, provide, make_async_container, AnyOf
 from dishka.integrations.fastapi import setup_dishka, FastapiProvider
 from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from application.notifications.services import NotificationService
+from domain.notification.enum import NotificationTypeEnum
 
 from application.auth.interfaces import ITokenService, IPasswordHasher
 from application.auth.adapters import IAuthUserServiceAdapter
@@ -16,14 +19,34 @@ from application.users.interfaces import IUserService, IUserRepository
 from application.projects.interfaces import IProjectRepository
 from application.projects.adapters import IProjectTeamServiceAdapter
 from application.teams.interfaces import ITeamRepository
+from application.desired_projects.interfaces import IDesiredProjectRepository
+from application.notifications.interfaces import INotificationRepository
+from application.broker.interfaces import IMessageBroker
+
+from application.notifications.interfaces import INotificationStrategy, INotificationStrategyRegistry
+from application.notifications.strategies.implementation import (
+    TextNotificationStrategy,
+    TeamInviteStrategy,
+    ProjectInviteStrategy
+)
+from application.notifications.strategies.registry import NotificationStrategyRegistry
+
+from application.teams.adapters import ITeamNotificationServiceAdapter
+from application.projects.adapters import IProjectNotificationServiceAdapter
+
 
 from infrastructure.auth.jwt import JWTService
 from infrastructure.database.repositories.project_repo import ProjectRepository
 from infrastructure.database.repositories.team_repo import TeamRepository
 from infrastructure.database.repositories.user_repo import UserRepository
+from infrastructure.database.repositories.desired_project_repo import DesiredProjectRepository
+from infrastructure.database.repositories.notification_repo import NotificationRepository
 from infrastructure.database.uow.uow import UnitOfWork
 from infrastructure.database.session import async_session_maker
 from infrastructure.auth.hashing import PasswordHasher
+from infrastructure.broker.local_broker import QueueMessageBroker
+from infrastructure.acl.notifications.notifications_acl import NotificationServerACL
+from infrastructure.acl.users.users_acl import UserServiceACL
 
 from presentation.security import AuthUserProvider
 
@@ -34,6 +57,10 @@ class DatabaseProvider(Provider):
     def get_engine_factory(self) -> async_sessionmaker:
         return async_session_maker
 
+class MessageBrokerProvider(Provider):
+    @provide(scope=Scope.APP)
+    def get_message_broker(self) -> IMessageBroker:
+        return QueueMessageBroker()
 
 class AuthProvider(Provider):
 
@@ -53,8 +80,10 @@ class AuthProvider(Provider):
             password_hasher: IPasswordHasher,
             uow: IUnitOfWork,
             ) -> AuthService:
-        return AuthService(token_service=token_service, uow=uow,
-                           user_acl=user_acl, password_hasher=password_hasher)
+        return AuthService(token_service=token_service,
+                           uow=uow,
+                           user_acl=user_acl,
+                           password_hasher=password_hasher)
 
 
 class UserProvider(Provider):
@@ -67,6 +96,10 @@ class UserProvider(Provider):
     def get_user_service(self, uow: IUnitOfWork) -> UserService:
         return UserService(uow)
 
+    @provide(scope=Scope.REQUEST)
+    def get_user_service_acl(self, user_service: UserService) -> IAuthUserServiceAdapter:
+        return UserServiceACL(user_service)
+
 
 class TeamProvider(Provider):
 
@@ -75,8 +108,14 @@ class TeamProvider(Provider):
         return TeamRepository
 
     @provide(scope=Scope.REQUEST)
-    def get_team_service(self, uow: IUnitOfWork) -> TeamService:
-        return TeamService(uow)
+    def get_team_service(self,
+                         uow: IUnitOfWork,
+                         message_broker: IMessageBroker,
+                         notif_acl: ITeamNotificationServiceAdapter
+                         ) -> TeamService:
+        return TeamService(uow=uow,
+                           broker=message_broker,
+                           notif_acl=notif_acl)
 
 
 class ProjectProvider(Provider):
@@ -88,8 +127,48 @@ class ProjectProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def get_project_service(self,
                             uow: IUnitOfWork,
-                            team_acl: IProjectTeamServiceAdapter) -> ProjectService:
-        return ProjectService(uow, team_acl)
+                            team_acl: IProjectTeamServiceAdapter,
+                            notif_acl: IProjectNotificationServiceAdapter,
+                            message_broker: IMessageBroker
+                            ) -> ProjectService:
+        return ProjectService(uow=uow,
+                              team_acl=team_acl,
+                              notif_acl=notif_acl,
+                              broker=message_broker)
+
+
+class NotificationProvider(Provider):
+
+    @provide(scope=Scope.REQUEST)
+    def get_notification_repository(self) -> Type[INotificationRepository]:
+        return NotificationRepository
+
+    @provide(scope=Scope.APP)
+    def register_strategy(self) -> INotificationStrategyRegistry:
+        text_notif_strategy = TextNotificationStrategy()
+        team_invite_notif_strategy = TeamInviteStrategy()
+        project_invite_notif_strategy = ProjectInviteStrategy()
+
+        notif_strategy_register = NotificationStrategyRegistry()
+
+        notif_strategy_register.register(NotificationTypeEnum.TEXT_MESSAGE, text_notif_strategy)
+        notif_strategy_register.register(NotificationTypeEnum.TEAM_INVITE, team_invite_notif_strategy)
+        notif_strategy_register.register(NotificationTypeEnum.PROJECT_INVITE, project_invite_notif_strategy)
+
+        return notif_strategy_register
+
+    @provide(scope=Scope.REQUEST)
+    def notification_service(self,
+                             uow: IUnitOfWork,
+                             registry: INotificationStrategyRegistry,
+                             broker: IMessageBroker) -> NotificationService:
+        return NotificationService(uow, registry, broker)
+
+    @provide(scope=Scope.REQUEST)
+    def notification_acl_service(self,
+                                 notif_service: NotificationService
+                                 ) -> AnyOf[ITeamNotificationServiceAdapter, IProjectNotificationServiceAdapter]:
+        return NotificationServerACL(notif_service)
 
 
 class UOWProvider(Provider):
@@ -100,9 +179,16 @@ class UOWProvider(Provider):
             factory: async_sessionmaker,
             project_class: Type[IProjectRepository],
             team_class: Type[ITeamRepository],
-            user_class: Type[IUserRepository]
+            user_class: Type[IUserRepository],
+            desired_proect_class: Type[IDesiredProjectRepository],
+            notification_class: Type[INotificationRepository]
     ) -> IUnitOfWork:
-        return UnitOfWork(factory, project_class, team_class, user_class)
+        return UnitOfWork(session_factory=factory,
+                          project_repo_class=project_class,
+                          team_repo_class=team_class,
+                          user_repo_class=user_class,
+                          desired_project_repo_class=desired_proect_class,
+                          notification_repo_class=notification_class)
 
 
 container = make_async_container(
@@ -119,6 +205,9 @@ container = make_async_container(
 
 def init_dependencies(app) -> None:
     setup_dishka(container, app)
+
+
+
 
 
 def get_token_service() -> ITokenService:
