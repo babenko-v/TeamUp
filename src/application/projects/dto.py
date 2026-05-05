@@ -16,6 +16,7 @@ class ProjectDTO(BaseModel):
     logo: Optional[str] = None
     url_project: Optional[str] = None
     status: StatusProjectEnum
+    duration: int
     team_id: uuid.UUID
     stack_technologies: Set[TechnologyEnum]
 
@@ -30,6 +31,7 @@ class ProjectCreateDTO(BaseModel):
     description: Optional[str] = None
     logo: Optional[str] = None
     url_project: Optional[str] = None
+    duration: int
     stack_technologies: Set[TechnologyEnum]
 
 class ProjectUpdateDTO(BaseModel):
@@ -38,6 +40,7 @@ class ProjectUpdateDTO(BaseModel):
     logo: Optional[str] = None
     url_project: Optional[str] = None
     status: Optional[StatusProjectEnum] = None
+    duration: Optional[int] = None
 
 
         ### TECHNOLOGIES DTO ###

@@ -46,6 +46,7 @@ class Project(AggregateRoot):
         manager_id: uuid.UUID,
         url_project: Optional[str],
         logo: Optional[str],
+        duration: int,
         description: str,
         initial_stack_technologies: Set[TechnologyEnum]
     ):
@@ -56,6 +57,7 @@ class Project(AggregateRoot):
         self.status = status
         self.logo = logo
         self.url_project = url_project
+        self.duration = duration
         self.team_id = team_id
 
         self.tech_profile = TechValueObject(
@@ -77,6 +79,7 @@ class Project(AggregateRoot):
         url_project: Optional[str],
         team_id: uuid.UUID,
         logo: Optional[str],
+        duration: int,
         tech_profile: TechValueObject
     ):
         instance = cls.__new__(cls)
@@ -88,6 +91,7 @@ class Project(AggregateRoot):
         instance.team_id = team_id
         instance._participants = participants
         instance.tech_profile = tech_profile
+        instance.duration = duration
         return instance
 
 
@@ -120,7 +124,8 @@ class Project(AggregateRoot):
         name: Optional[str] = None,
         url_project: Optional[str] = None,
         logo: Optional[str] = None,
-        description: Optional[str] = None
+        description: Optional[str] = None,
+        duration: Optional[int] = None
     ):
         if name:
             self.name = name
@@ -128,6 +133,8 @@ class Project(AggregateRoot):
             self.url_project = url_project
         if logo:
             self.logo = logo
+        if duration:
+            self.duration = duration
         if description:
             self.tech_profile = self.tech_profile.with_description(description)
 
