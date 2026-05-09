@@ -1,9 +1,11 @@
 from typing import Type
+import os
 
 from fastapi import Depends
 from dishka import Provider, Scope, provide, make_async_container, AnyOf
 from dishka.integrations.fastapi import setup_dishka, FastapiProvider
 from sqlalchemy.ext.asyncio import async_sessionmaker
+from dotenv import load_dotenv
 
 from domain.notification.enum import NotificationTypeEnum
 
@@ -45,6 +47,8 @@ from application.broker.interfaces import IMessageBroker
 from application.teams.adapters import ITeamNotificationServiceAdapter
 from application.projects.adapters import IProjectNotificationServiceAdapter
 from application.notifications.services import NotificationService
+from application.desired_projects.services import DesiredProjectService
+from application.search.project_adapter import IProjectSearchAdapter
 
 
 from infrastructure.auth.jwt import JWTService
@@ -59,9 +63,18 @@ from infrastructure.auth.hashing import PasswordHasher
 from infrastructure.broker.local_broker import QueueMessageBroker
 from infrastructure.acl.notifications.notifications_acl import NotificationServerACL
 from infrastructure.acl.users.users_acl import UserServiceACL
+from infrastructure.ai.interfaces import IAIGateway
+from infrastructure.ai.openai import OpenAIClientSettings
+from infrastructure.ai.openai import OpenAIGateway
+from infrastructure.search.qdrant import QdrantSettings, QdrantService
+from infrastructure.search.interfaces import ISearchService
+from infrastructure.search.adapters.project_adapter import ProjectSearchAdapter
 
 from presentation.security import AuthUserProvider
 
+
+
+load_dotenv()
 
 class DatabaseProvider(Provider):
 
@@ -73,6 +86,36 @@ class MessageBrokerProvider(Provider):
     @provide(scope=Scope.APP)
     def get_message_broker(self) -> IMessageBroker:
         return QueueMessageBroker()
+
+class AIProvider(Provider):
+
+    @provide(scope=Scope.APP)
+    def get_openai_settings(self) -> OpenAIClientSettings:
+        return OpenAIClientSettings(
+            model="gpt-5o",
+            api_key=os.getenv("OPENAI_API_KEY"),
+            timeout=90.0
+        )
+
+    @provide(scope=Scope.APP)
+    def get_ai_gateway(self, settings: OpenAIClientSettings) -> IAIGateway:
+        return OpenAIGateway(settings)
+
+class SearchProvider(Provider):
+    @provide(scope=Scope.APP)
+    def get_qdrant_settings(self) -> QdrantSettings:
+        return QdrantSettings(
+            host=os.getenv("QDRANT_HOST"),
+            port=int(os.getenv("QDRANT_PORT")),
+        )
+
+    @provide(scope=Scope.APP)
+    def get_qdrant_service(self, settings: QdrantSettings, ai_service: IAIGateway) -> ISearchService:
+        return QdrantService(settings=settings, ai_service=ai_service)
+
+    @provide(scope=Scope.REQUEST)
+    def get_project_search_adapter(self, search_service: ISearchService) -> IProjectSearchAdapter:
+        return ProjectSearchAdapter(search_service=search_service)
 
 class HandlersProvider(Provider):
 
@@ -182,12 +225,23 @@ class ProjectProvider(Provider):
                             uow: IUnitOfWork,
                             team_acl: IProjectTeamServiceAdapter,
                             notif_acl: IProjectNotificationServiceAdapter,
+                            search_adapter: IProjectSearchAdapter,
                             message_broker: IMessageBroker
                             ) -> ProjectService:
         return ProjectService(uow=uow,
                               team_acl=team_acl,
                               notif_acl=notif_acl,
+                              search_adapter=search_adapter,
                               broker=message_broker)
+
+class DesiredProjectProvider(Provider):
+    @provide(scope=Scope.REQUEST)
+    def get_desired_project_repository(self) -> Type[IDesiredProjectRepository]:
+        return DesiredProjectRepository
+
+    @provide(scope=Scope.REQUEST)
+    def get_desired_project_service(self, uow: IUnitOfWork) -> DesiredProjectService:
+        return DesiredProjectService(uow=uow)
 
 
 class NotificationProvider(Provider):

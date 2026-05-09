@@ -1,18 +1,18 @@
 from typing import Optional, Dict, List
 import uuid
 
-from braintree.exceptions import NotFoundError
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.models import PointStruct, Filter
 
 from infrastructure.search.interfaces import ISearchService
 from infrastructure.ai.interfaces import IAIGateway
+from infrastructure.search.qdrant import QdrantSettings
 
 
 class QdrantService(ISearchService):
-    def __init__(self, client: AsyncQdrantClient):
-        self.client = client
-        self.ai_service: IAIGateway
+    def __init__(self, settings: QdrantSettings,  ai_service: IAIGateway):
+        self.client = AsyncQdrantClient(host=settings.host, port=settings.port)
+        self.ai_service = ai_service
 
     async def upsert_vector(self,
                             collection_name: str,

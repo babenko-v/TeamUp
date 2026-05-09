@@ -1,5 +1,3 @@
-from typing import Type
-
 import openai
 
 from infrastructure.ai.interfaces import IAIGateway, T
