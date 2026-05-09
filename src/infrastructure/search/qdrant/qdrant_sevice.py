@@ -2,14 +2,16 @@ from typing import Optional, Dict
 import uuid
 
 from qdrant_client import AsyncQdrantClient
-from qdrant_client.models import PointStruct
+from qdrant_client.models import PointStruct, Filter
 
 from infrastructure.search.interfaces import ISearchService
+from infrastructure.ai.interfaces import IAIGateway
 
 
 class QdrantService(ISearchService):
     def __init__(self, client: AsyncQdrantClient):
         self.client = client
+        self.ai_service: IAIGateway
 
     async def upsert_vector(self,
                             collection_name: str,
@@ -29,14 +31,18 @@ class QdrantService(ISearchService):
             )
         )
 
-    async def search_vector(self, collection_name: str, content: str, limit: Optional[int] = 3):
+    async def search_vector(self, collection_name: str,
+                            customer_request: str,
+                            query_filter: Optional[Filter] = None,
+                            limit: Optional[int] = 3):
         # Mock until will be implemented conversion in embeddings
-        query_vector = content
+        query_vector = customer_request
 
         search_result = await self.client.search(
             collection_name=collection_name,
-            vector=query_vector,
+            query_vector=query_vector,
+            query_filter=query_filter,
             limit=limit
         )
 
-        return [uuid.UUID(hit.id) for hit in search_result]
+        return [hit.id for hit in search_result]

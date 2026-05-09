@@ -2,11 +2,11 @@ from application.ai.ai_project_service import IProjectAIService
 from application.ai.ai_project_service.dto import GenerateProjectRequestDTO, AIProjectIdeasResponseDTO
 
 
-from infrastructure.ai.project_service.prompts import system_prompt, template_user_prompt
-from infrastructure.ai.openai import OpenAIGateway
+from infrastructure.ai.adapters.project_service.prompts import system_prompt, template_user_prompt
+from infrastructure.ai.interfaces import IAIGateway
 
 class ProjectAIAdapter(IProjectAIService):
-    def __init__(self, openai_gateway: OpenAIGateway):
+    def __init__(self, openai_gateway: IAIGateway):
         self.gateway = openai_gateway
 
     async def generate_project_ideas(self, request: GenerateProjectRequestDTO,

@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import TypeVar, Type
+from typing import TypeVar
 
 from pydantic import BaseModel
 
@@ -11,6 +11,6 @@ class IAIGateway(ABC):
         self,
         system_prompt: str,
         user_prompt: str,
-        response_model: Type[T]
+        response_model: T
     ) -> T:
         pass

@@ -2,6 +2,8 @@ from abc import ABC, abstractmethod
 from typing import Optional, Dict
 import uuid
 
+from qdrant_client.models import Filter
+
 class ISearchService(ABC):
 
     @abstractmethod
@@ -9,5 +11,8 @@ class ISearchService(ABC):
         pass
 
     @abstractmethod
-    async def search_vector(self, collection_name: str, content: str, limit: Optional[int] = 3):
+    async def search_vector(self, collection_name: str,
+                            customer_request : str,
+                            query_filter: Optional[Filter] = None,
+                            limit: Optional[int] = 3):
         pass
