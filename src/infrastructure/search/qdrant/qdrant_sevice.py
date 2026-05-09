@@ -1,6 +1,7 @@
-from typing import Optional, Dict
+from typing import Optional, Dict, List
 import uuid
 
+from braintree.exceptions import NotFoundError
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.models import PointStruct, Filter
 
@@ -46,3 +47,12 @@ class QdrantService(ISearchService):
         )
 
         return [hit.id for hit in search_result]
+
+    async def delete_vector(self, collection_name: str, points_ids: List[uuid.UUID]):
+        try:
+            await self.client.delete(
+                collection_name=collection_name,
+                points_selector=points_ids
+            )
+        except Exception as e:
+            raise ValueError(f"Failed to delete vector: {e}")

@@ -34,8 +34,9 @@ class Project(Base):
     __tablename__ = 'projects'
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
     name = Column(String, nullable=False, unique=True)
-    description = Column(Text, nullable=True)
+    description = Column(Text, nullable=False)
     logo = Column(String, nullable=True, unique=True)
+    duration = Column(Integer, nullable=False)
 
     team_id = Column(UUID(as_uuid=True), ForeignKey('teams.id'))
     team = relationship("Team", back_populates="projects")

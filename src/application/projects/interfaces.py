@@ -24,3 +24,7 @@ class IProjectRepository(IGenericRepository[Project], ABC):
     async def count_project_for_team(self, team_id: uuid.UUID) -> int:
         pass
 
+    @abstractmethod
+    async def get_by_ids(self, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, Project]:
+        pass
+

@@ -28,6 +28,7 @@ class ProjectRepository(IProjectRepository):
         db_project.description = domain_project.description
         db_project.logo = domain_project.logo
         db_project.team_id = domain_project.team_id
+        db_project.duration = domain_project.duration
 
         if domain_project.status:
             db_project.status_id = domain_project.status.value
@@ -189,6 +190,20 @@ class ProjectRepository(IProjectRepository):
             return None
 
         return self._to_domain(db_project)
+
+
+    async def get_by_ids(self, project_ids: List[uuid.UUID]) -> dict[uuid.UUID, DomainProject]:
+        if not project_ids:
+            return {}
+
+        query = select(DBProject).where(DBProject.id.in_(project_ids))
+        result = await self.session.execute(query)
+        db_projects = result.scalars().all()
+
+        return {
+            db_obj.id: self._to_domain(db_obj)
+            for db_obj in db_projects
+        }
 
 
     async def add(self, project: DomainProject) -> None:

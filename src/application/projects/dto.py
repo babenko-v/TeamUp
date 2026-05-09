@@ -28,7 +28,7 @@ class ProjectDTO(BaseModel):
 class ProjectCreateDTO(BaseModel):
     name: str = Field(..., min_length=3, max_length=100)
     team_id: uuid.UUID
-    description: Optional[str] = None
+    description: str
     logo: Optional[str] = None
     url_project: Optional[str] = None
     duration: int
@@ -83,3 +83,11 @@ class BatchAddParticipantsDTO(BaseModel):
 class BatchRemoveParticipantsDTO(BaseModel):
     project_id: uuid.UUID
     user_ids: List[uuid.UUID]
+
+
+       ### OTHERS DTO ###
+
+class SearchProjectDTO(BaseModel):
+    customer_request: str = Field(..., min_length=3, max_length=200)
+    amount_projects: int = Optional[Field(..., min_length=1, max_length=10, default=3)]
+    is_active: Optional[bool] = None

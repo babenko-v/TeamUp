@@ -12,14 +12,16 @@ from application.projects.dto import (
     AssignProjectRoleDTO,
     SetTechnologiesDTO,
     RemoveTechnologyDTO,
-    AddTechnologyDTO
+    AddTechnologyDTO,
+    SearchProjectDTO
 )
 
 from application.projects.adapters import (
     BatchInviteParticipantsNotificationDTO,
     InvitedMemberToProjectDTO,
 
-    IProjectNotificationServiceAdapter
+    IProjectNotificationServiceAdapter,
+    IProjectTeamServiceAdapter
 )
 
 from domain.project.model import Project as DomainProject
@@ -27,7 +29,6 @@ from domain.user.model import User as DomainUser
 from domain.project.enum import ProjectParticipantRoleEnum, StatusProjectEnum
 
 from application.uow.interfaces import IUnitOfWork
-from application.projects.adapters import IProjectTeamServiceAdapter
 
 from application.shared.exceptions import (
     NotFoundException,
@@ -41,6 +42,8 @@ from application.projects.exceptions import (
     UserIsAlreadyParticipantProjectException,
 )
 
+from application.search.project_adapter import IProjectSearchAdapter
+
 from application.broker.interfaces import IMessageBroker
 
 
@@ -50,12 +53,14 @@ class ProjectService:
                  uow: IUnitOfWork,
                  team_acl: IProjectTeamServiceAdapter,
                  notif_acl: IProjectNotificationServiceAdapter,
+                 search_adapter: IProjectSearchAdapter,
                  broker: IMessageBroker
                  ):
 
         self.uow = uow
         self.team_acl = team_acl
         self.notif_acl = notif_acl
+        self.search_adapter = search_adapter
         self.broker = broker
 
         self.MAX_AMOUNT_OF_PARTICIPANTS_PER_TEAM = 5
@@ -140,6 +145,7 @@ class ProjectService:
                 id=uuid.uuid4(),
                 name=project_data.name,
                 description=project_data.description,
+                duration=project_data.duration,
                 logo=project_data.logo,
                 url_project=project_data.url_project,
                 team_id=project_data.team_id,
@@ -150,9 +156,11 @@ class ProjectService:
 
             await self.uow.projects.add(new_project)
 
-            new_project = ProjectDTO.from_domain(new_project)
+            dto_project = ProjectDTO.from_domain(new_project)
 
-            return new_project
+        await self.search_adapter.index_project(new_project)
+
+        return dto_project
 
     async def update_project(self, current_user: DomainUser, project_id: uuid.UUID,
                              update_data: ProjectUpdateDTO) -> ProjectDTO:
@@ -170,9 +178,12 @@ class ProjectService:
 
             await self.uow.projects.update(project)
 
-            project = ProjectDTO.from_domain(project)
+            dto_project = ProjectDTO.from_domain(project)
 
-            return project
+        if update_data.description or update_data.status:
+            await self.search_adapter.index_project(project)
+
+        return dto_project
 
     async def delete_project(self, project_id: uuid.UUID, current_user: DomainUser):
         async with self.uow:
@@ -181,6 +192,8 @@ class ProjectService:
             )
 
             await self.uow.projects.delete(project_id)
+
+        await self.search_adapter.delete_record_project([project_id])
 
 
 
@@ -352,10 +365,6 @@ class ProjectService:
         await self.notif_acl.batch_create_invite_project_notification(batch_invite_users_dto)
 
 
-                # ==============================================
-                #         SPECIAL METHOD FOR DOMAIN EVENT
-                # ==============================================
-
     async def add_member_to_project_from_event(self,
                                                team_id: uuid.UUID,
                                                project_id: uuid.UUID,
@@ -395,3 +404,33 @@ class ProjectService:
             project.add_participant(user_id, roles)
 
             await self.uow.projects.update(project)
+
+
+            # ==============================================
+            #                 OTHERS METHODS
+            # ==============================================
+
+    async def search_projects(self, dto: SearchProjectDTO) -> List[ProjectDTO]:
+        projects_ids = await self.search_adapter.search_project(
+            customer_request=dto.customer_request,
+            limit=dto.amount_projects,
+            only_active=dto.is_active,
+        )
+        async with self.uow:
+            projects = await self.uow.projects.get_by_ids(projects_ids)
+
+            if not projects:
+                return []
+
+            output_order_list = []
+
+            for id in projects_ids:
+                if id in projects:
+                    output_order_list.append(projects[id])
+
+            return [ProjectDTO.from_domain(projects) for projects in projects]
+
+
+
+
+

@@ -46,5 +46,10 @@ class ProjectSearchAdapter(IProjectSearchAdapter):
 
         return projects_ids
 
+    async def delete_record_project(self, project_ids: List[uuid.UUID]):
+        await self.search_service.delete_vector(
+            collection_name=self.collection_name,
+            points_ids=project_ids
+        )
 
 
