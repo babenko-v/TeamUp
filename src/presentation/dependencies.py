@@ -49,6 +49,8 @@ from application.projects.adapters import IProjectNotificationServiceAdapter
 from application.notifications.services import NotificationService
 from application.desired_projects.services import DesiredProjectService
 from application.search.project_adapter import IProjectSearchAdapter
+from application.ai.ai_project_service import IProjectAIService
+from application.ai.ai_project_service import AIProjectService
 
 
 from infrastructure.auth.jwt import JWTService
@@ -69,6 +71,7 @@ from infrastructure.ai.openai import OpenAIGateway
 from infrastructure.search.qdrant import QdrantSettings, QdrantService
 from infrastructure.search.interfaces import ISearchService
 from infrastructure.search.adapters.project_adapter import ProjectSearchAdapter
+from infrastructure.ai.adapters.project_service import ProjectAIAdapter
 
 from presentation.security import AuthUserProvider
 
@@ -100,6 +103,15 @@ class AIProvider(Provider):
     @provide(scope=Scope.APP)
     def get_ai_gateway(self, settings: OpenAIClientSettings) -> IAIGateway:
         return OpenAIGateway(settings)
+
+    @provide(scope=Scope.APP)
+    def ai_project_adapter(self, openai_gateway: IAIGateway) -> IProjectAIService:
+        return ProjectAIAdapter(openai_gateway)
+
+
+    @provide(scope=Scope.APP)
+    def ai_project_service(self, ai_service: IProjectAIService) -> AIProjectService:
+        return AIProjectService(ai_service)
 
 class SearchProvider(Provider):
     @provide(scope=Scope.APP)

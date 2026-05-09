@@ -42,6 +42,7 @@ class TeamRepository(ITeamRepository):
             members=domain_members
         )
 
+
     def _mapper_db_team_from_domain(self, db_team: DBTeam, domain_team: DomainTeam) -> None:
         db_team.name = domain_team.name
         db_team.description = domain_team.description
@@ -86,6 +87,7 @@ class TeamRepository(ITeamRepository):
         db_teams = result.scalars().all()
         return [self._to_domain(db_team) for db_team in db_teams]
 
+
     async def get_by_id(self, team_id: uuid.UUID) -> Optional[DomainTeam]:
         stmt_teams = (
             select(DBTeam)
@@ -98,6 +100,7 @@ class TeamRepository(ITeamRepository):
         result = await self.session.execute(stmt_teams)
         db_team = result.scalar_one_or_none()
         return self._to_domain(db_team) if db_team else None
+
 
     async def get_team_by_name(self, team_name: str) -> Optional[DomainTeam]:
         stmt_teams = (
@@ -112,6 +115,18 @@ class TeamRepository(ITeamRepository):
         db_team = result.scalar_one_or_none()
         return self._to_domain(db_team) if db_team else None
 
+
+    async def get_by_user(self, user_id: uuid.UUID) -> List[DomainTeam]:
+        stmt = (
+            select(DBTeam)
+            .where(DBTeam.user_id == user_id)
+            .options(selectinload(DBTeam.team_member))
+        )
+
+        result = await self.session.execute(stmt)
+        return [self._to_domain(t) for t in result.scalars().all()]
+
+
     async def add(self, domain_team: DomainTeam) -> DomainTeam:
         db_team = DBTeam(id=domain_team.id)
         db_team.team_member = []
@@ -119,6 +134,7 @@ class TeamRepository(ITeamRepository):
         self._mapper_db_team_from_domain(db_team, domain_team)
         self.session.add(db_team)
         return domain_team
+
 
     async def update(self, team_data: DomainTeam) -> None:
         stmt = (
@@ -133,6 +149,7 @@ class TeamRepository(ITeamRepository):
             raise ValueError(f"Team with id {team_data.id} does not exist")
 
         self._mapper_db_team_from_domain(db_team, team_data)
+
 
     async def delete(self, team_id: uuid.UUID) -> None:
         stmt_teams = delete(DBTeam).where(DBTeam.id == team_id)
@@ -150,12 +167,14 @@ class TeamRepository(ITeamRepository):
         result = await self.session.execute(stmt_teams)
         return result.scalar()
 
+
     async def exists_team_by_name(self, team_name: str) -> bool:
         stmt_teams = select(
             select(DBTeam.id).where(DBTeam.name == team_name).exists()
         )
         result = await self.session.execute(stmt_teams)
         return result.scalar()
+
 
     async def count_teams_for_member(self, user_id: uuid.UUID) -> int:
         stmt_teams = (

@@ -1,6 +1,6 @@
 import uuid
 from abc import ABC, abstractmethod
-from typing import Optional
+from typing import Optional, List
 
 from application.shared.interfaces import IGenericRepository
 from domain.team.model import Team
@@ -10,6 +10,10 @@ class ITeamRepository(IGenericRepository[Team], ABC):
 
     @abstractmethod
     async def get_team_by_name(self, name: str) -> Optional[Team]:
+        pass
+
+    @abstractmethod
+    async def get_by_user(self, user_id: uuid.UUID) -> List[Team]:
         pass
 
     @abstractmethod

@@ -88,10 +88,17 @@ class TeamService:
 
     async def get_team_by_name(self, name: str) -> Optional[TeamDTO]:
         async with self.uow:
-            project = await self.uow.teams.get_team_by_name(name)
-            if not project:
+            team = await self.uow.teams.get_team_by_name(name)
+            if not team:
                 raise NotFoundException(f"Team with name '{name}' not found")
-            return TeamDTO.from_domain(project)
+            return TeamDTO.from_domain(team)
+
+    async def get_teams_by_user(self, user_id: uuid.UUID) -> Optional[List[TeamDTO]]:
+        async with self.uow:
+            teams = await self.uow.teams.get_by_user(user_id)
+            if not teams:
+                raise NotFoundException(f"Information about teams' user - {user_id} not found")
+            return [TeamDTO.from_domain(team) for team in teams]
 
 
     async def create_team(self, current_user: DomainUser, team_data: TeamDTO) -> TeamDTO:

@@ -27,6 +27,9 @@ from application.projects.dto import (
     SearchProjectDTO
 )
 
+from application.ai.ai_project_service.dto import AIProjectIdeasResponseDTO, GenerateProjectRequestDTO
+from application.ai.ai_project_service import AIProjectService
+
 from domain.user.model import User as DomainUser
 from domain.shared.enum import TechnologyEnum
 
@@ -225,3 +228,11 @@ async def search_projects(
     dto: SearchProjectDTO
 ):
     return await project_service.search_projects(dto)
+
+@router.post("/ideas", response_model=AIProjectIdeasResponseDTO)
+async def suggest_project_ideas(
+    ai_project_service: FromDishka[AIProjectService],
+    dto: GenerateProjectRequestDTO
+):
+    return await ai_project_service.retrieve_project_suggestions(dto)
+
