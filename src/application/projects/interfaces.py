@@ -1,6 +1,6 @@
 import uuid
 from abc import ABC, abstractmethod
-from typing import Optional
+from typing import Optional, List
 
 from application.shared.interfaces import IGenericRepository
 from domain.project.model import Project
@@ -27,4 +27,9 @@ class IProjectRepository(IGenericRepository[Project], ABC):
     @abstractmethod
     async def get_by_ids(self, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, Project]:
         pass
+
+    @abstractmethod
+    async def get_by_user(self, user_id: uuid.UUID) -> List[Project]:
+        pass
+
 

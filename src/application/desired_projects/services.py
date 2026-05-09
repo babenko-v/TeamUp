@@ -61,7 +61,7 @@ class DesiredProjectService:
 
 
     async def update_desired_project(self, current_user: DomainUser, desired_project_id: uuid.UUID,
-                             update_data: DesiredProjectUpdateDTO) -> DesiredProjectDTO:
+                             update_data: DesiredProjectUpdateDTO) -> Optional[DesiredProjectDTO]:
         async with self.uow:
             desired_project = await self.uow.desired_projects.get_by_id(desired_project_id)
 

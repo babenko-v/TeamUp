@@ -21,7 +21,10 @@ from application.projects.dto import (
 
     #### Participants Batch ####
     BatchAddParticipantsDTO,
-    BatchRemoveParticipantsDTO
+    BatchRemoveParticipantsDTO,
+
+    #### Others  ####
+    SearchProjectDTO
 )
 
 from domain.user.model import User as DomainUser
@@ -67,7 +70,7 @@ async def create_project(
 
     return new_project
 
-@router.patch("/{project_id}", response_model=ProjectDTO)
+@router.patch("/{project_id}", response_model=Optional[ProjectDTO])
 async def update_project(
     project_id: uuid.UUID,
     update_data: ProjectUpdateDTO,
@@ -210,3 +213,15 @@ async def set_participant_roles(
 
     await project_service.set_participant_roles(project_id, dto, current_user)
     return {"message": "Roles updated successfully"}
+
+
+# =========================================================================
+# REST ENDPOINTS
+# =========================================================================
+
+@router.get("/seacrh", response_model=List[ProjectDTO])
+async def search_projects(
+    project_service: FromDishka[ProjectService],
+    dto: SearchProjectDTO
+):
+    return await project_service.search_projects(dto)

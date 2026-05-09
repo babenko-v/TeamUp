@@ -125,6 +125,13 @@ class ProjectService:
                 raise NotFoundException(f"Project with name '{name}' not found")
             return ProjectDTO.from_domain(project)
 
+    async def get_projects_by_user(self, user_id: uuid.UUID) -> Optional[List[ProjectDTO]]:
+        async with self.uow:
+            projects = await self.uow.projects.get_by_user(user_id)
+            if not projects:
+                raise NotFoundException(f"Information about projects' user - {user_id} not found")
+            return [ProjectDTO.from_domain(project) for project in projects]
+
 
     async def create_project(self, current_user: DomainUser, project_data: ProjectCreateDTO) -> ProjectDTO:
         async with self.uow:

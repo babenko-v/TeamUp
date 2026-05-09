@@ -127,6 +127,7 @@ class ProjectRepository(IProjectRepository):
             logo=db_project.logo,
             tech_profile=tech_profile,
             participants=participants,
+            duration=db_project.duration,
         )
 
 
@@ -196,7 +197,15 @@ class ProjectRepository(IProjectRepository):
         if not project_ids:
             return {}
 
-        query = select(DBProject).where(DBProject.id.in_(project_ids))
+        query = (select(DBProject)
+                 .where(DBProject.id.in_(project_ids))
+                 .options(
+                    selectinload(DBProject.project_participant),
+                    selectinload(DBProject.technologies).selectinload(DBTechnologyToProject.technology),
+                    selectinload(DBProject.status)
+                )
+            )
+
         result = await self.session.execute(query)
         db_projects = result.scalars().all()
 
@@ -204,6 +213,21 @@ class ProjectRepository(IProjectRepository):
             db_obj.id: self._to_domain(db_obj)
             for db_obj in db_projects
         }
+
+
+    async def get_by_user(self, user_id: uuid.UUID) -> List[DomainProject]:
+        stmt = (
+            select(DBProject)
+            .where(DBProject.user_id == user_id)
+            .options(
+                selectinload(DBProject.project_participant),
+                selectinload(DBProject.technologies).selectinload(DBTechnologyToProject.technology),
+                selectinload(DBProject.status)
+            )
+        )
+
+        result = await self.session.execute(stmt)
+        return [self._to_domain(p) for p in result.scalars().all()]
 
 
     async def add(self, project: DomainProject) -> None:
