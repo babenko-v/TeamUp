@@ -14,7 +14,7 @@ from application.desired_projects.services import DesiredProjectService
 from domain.user.model import User as DomainUser
 
 router = APIRouter(prefix="/desired_projects",
-                   tags=["Projects"],
+                   tags=["Desired projects"],
                    route_class=DishkaRoute)
 
 # =========================================================================

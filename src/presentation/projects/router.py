@@ -43,7 +43,7 @@ router = APIRouter(prefix="/projects",
 # CRUD OPERATIONS
 # =========================================================================
 
-@router.get("/", response_model=List[ProjectDTO])
+@router.get("/all_projects", response_model=List[ProjectDTO])
 async def get_all_projects(
     project_service: FromDishka[ProjectService]
 ):
@@ -62,6 +62,13 @@ async def get_project_by_id(
     project_service: FromDishka[ProjectService]
 ):
     return await project_service.get_project_by_name(project_name)
+
+@router.get("/", response_model=List[ProjectDTO])
+async def get_projects_by_user(
+    project_service: FromDishka[ProjectService],
+    current_user: FromDishka[DomainUser],
+):
+    return await project_service.get_projects_by_user(current_user.id)
 
 @router.post("/", response_model=ProjectDTO, status_code=status.HTTP_201_CREATED)
 async def create_project(

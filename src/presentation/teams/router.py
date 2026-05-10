@@ -34,7 +34,7 @@ router = APIRouter(prefix="/teams",
 # CRUD OPERATIONS
 # =========================================================================
 
-@router.get("/", response_model=List[TeamDTO])
+@router.get("/all_teams", response_model=List[TeamDTO])
 async def get_all_teams(
     team_service: FromDishka[TeamService],
 ):
@@ -53,6 +53,13 @@ async def get_team_by_name(
     team_service: FromDishka[TeamService],
 ):
     return await team_service.get_team_by_name(team_name)
+
+@router.get("/", response_model=List[TeamDTO])
+async def get_team_by_user(
+    current_user: FromDishka[DomainUser],
+    team_service: FromDishka[TeamService],
+):
+    return await team_service.get_teams_by_user(current_user.id)
 
 @router.post("/", response_model=TeamDTO, status_code=status.HTTP_201_CREATED)
 async def create_team(
