@@ -95,7 +95,6 @@ class AIProvider(Provider):
     @provide(scope=Scope.APP)
     def get_openai_settings(self) -> OpenAIClientSettings:
         return OpenAIClientSettings(
-            model="gpt-5o",
             api_key=os.getenv("OPENAI_API_KEY"),
             timeout=90.0
         )

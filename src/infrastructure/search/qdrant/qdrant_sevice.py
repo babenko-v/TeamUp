@@ -19,9 +19,8 @@ class QdrantService(ISearchService):
                             point_id: uuid.UUID,
                             content: str,
                             payload: Optional[Dict] = None):
-        # Mock until will be implemented conversion in embeddings
 
-        vector = content
+        vector = await self.ai_service.create_embeddings(content)
 
         await self.client.upsert(
             collection_name=collection_name,
@@ -36,8 +35,8 @@ class QdrantService(ISearchService):
                             customer_request: str,
                             query_filter: Optional[Filter] = None,
                             limit: Optional[int] = 3):
-        # Mock until will be implemented conversion in embeddings
-        query_vector = customer_request
+
+        query_vector = await self.ai_service.create_embeddings(customer_request)
 
         search_result = await self.client.search(
             collection_name=collection_name,
